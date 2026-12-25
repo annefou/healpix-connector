@@ -67,6 +67,34 @@ def check_binning_valid(depth: int, res_deg: float, lat: float = 0.0, oversample
         )
 
 
+def _samples(values, lon, lat, res_deg, oversample, keep):
+    """Expand a pixel grid into samples carrying a value and a share of the area.
+
+    ``oversample`` s > 1 represents each pixel by an s x s lattice of points
+    instead of by its centre alone; s == 1 is exactly the pixel centre, the
+    offsets being symmetric about it. The source is piecewise constant, so as s
+    grows this converges on the exact overlap of pixel rectangles with cells.
+
+    Shared by the continuous and the categorical reductions so that the two see
+    the same samples with the same weights.
+    """
+    LON, LAT = np.meshgrid(np.asarray(lon, dtype=np.float64),
+                           np.asarray(lat, dtype=np.float64))
+    v, lo, la = values[keep], LON[keep], LAT[keep]
+
+    s = int(oversample)
+    if s > 1:
+        d = (np.arange(s) + 0.5) / s - 0.5
+        dlon, dlat = (a.ravel() * res_deg for a in np.meshgrid(d, d))
+        v = np.repeat(v, dlon.size)
+        lo = (lo[:, None] + dlon[None, :]).ravel()
+        la = (la[:, None] + dlat[None, :]).ravel()
+
+    # Area of the patch each sample stands for: (res/s)^2 * cos(lat).
+    area = (np.radians(res_deg / s) * _R) ** 2 * np.cos(np.radians(la))
+    return v, lo, la, area
+
+
 def bin_to_cells(
     values: np.ndarray,
     lon: np.ndarray,
@@ -97,22 +125,7 @@ def bin_to_cells(
         raise ValueError(f"values shape {values.shape} != (lat, lon) {(lat.size, lon.size)}")
     check_binning_valid(depth, res_deg, float(np.mean(lat)), oversample)
 
-    LON, LAT = np.meshgrid(lon.astype(np.float64), lat.astype(np.float64))
-    ok = np.isfinite(values)
-    v, lo, la = values[ok], LON[ok], LAT[ok]
-
-    s = int(oversample)
-    if s > 1:
-        # Sub-pixel sample offsets, symmetric about the centre, so the s == 1
-        # case is exactly the pixel centre and no sign convention is needed.
-        d = (np.arange(s) + 0.5) / s - 0.5
-        dlon, dlat = (a.ravel() * res_deg for a in np.meshgrid(d, d))
-        v = np.repeat(v, dlon.size)
-        lo = (lo[:, None] + dlon[None, :]).ravel()
-        la = (la[:, None] + dlat[None, :]).ravel()
-
-    # Area of the patch each sample stands for: (res/s)^2 * cos(lat).
-    area = (np.radians(res_deg / s) * _R) ** 2 * np.cos(np.radians(la))
+    v, lo, la, area = _samples(values, lon, lat, res_deg, oversample, np.isfinite(values))
 
     cells = nested.lonlat_to_healpix(lo, la, np.uint8(depth), ellipsoid=ELLIPSOID)
     ids, inv = np.unique(cells, return_inverse=True)
@@ -136,7 +149,7 @@ def bin_to_cells(
         maximum=vmax,
         pixel_count=count,
         coverage=wsum / cell_area,
-        oversample=s,
+        oversample=int(oversample),
     )
 
 
@@ -191,5 +204,178 @@ def coarsen(stats: CellStats, depth: int) -> CellStats:
         pixel_count=np.bincount(inv, weights=stats.pixel_count, minlength=ids.size),
         # the children's area summed, over the larger parent cell
         coverage=wsum / 4.0 ** (stats.depth - depth),
+        oversample=stats.oversample,
+    )
+
+
+@dataclass(frozen=True)
+class CategoryStats:
+    """Per-cell composition of a categorical field, as area fractions.
+
+    A class code is a label, so it is never averaged, interpolated or compared
+    for size. What a cell gets is the *share of its area* each class covers,
+    which is the only reduction of a categorical field that keeps the
+    information and survives aggregation.
+
+    Sparse by construction: a cell carries only the classes present in it, as
+    ``(cell_index, class_index, fraction)`` triples aligned with one another,
+    indexing ``cell_ids`` and ``classes``. A dense table would be
+    ``len(cell_ids) x len(classes)``, which for a European habitat map is
+    hundreds of classes over millions of cells.
+
+    ``fraction`` is a share of the cell's *valid* source area and sums to 1 per
+    cell; multiply by ``coverage`` for a share of the whole cell.
+    """
+
+    depth: int
+    cell_ids: np.ndarray  # uint64, sorted
+    classes: np.ndarray  # the distinct class codes, sorted
+    cell_index: np.ndarray  # int64, into cell_ids
+    class_index: np.ndarray  # int64, into classes
+    fraction: np.ndarray  # share of the cell's valid area; sums to 1 per cell
+    coverage: np.ndarray  # valid source area / cell area, per cell
+    oversample: int = 1
+
+    @property
+    def n_cells(self) -> int:
+        return int(self.cell_ids.size)
+
+    @property
+    def richness(self) -> np.ndarray:
+        """How many distinct classes each cell holds."""
+        return np.bincount(self.cell_index, minlength=self.n_cells).astype(np.int64)
+
+    def dominant(self) -> tuple[np.ndarray, np.ndarray]:
+        """The largest class in each cell, and its fraction.
+
+        Ties go to the larger class code, so the answer is deterministic rather
+        than dependent on input order.
+        """
+        order = np.lexsort((self.class_index, self.fraction, self.cell_index))
+        ci = self.cell_index[order]
+        last = np.searchsorted(ci, np.arange(self.n_cells), side="right") - 1
+        pick = order[last]
+        return self.classes[self.class_index[pick]], self.fraction[pick]
+
+    def fraction_of(self, code) -> np.ndarray:
+        """Dense per-cell share of one class, 0 where the class is absent."""
+        k = int(np.searchsorted(self.classes, code))
+        out = np.zeros(self.n_cells)
+        if k < self.classes.size and self.classes[k] == code:
+            hit = self.class_index == k
+            out[self.cell_index[hit]] = self.fraction[hit]
+        return out
+
+
+def bin_categories_to_cells(
+    codes: np.ndarray,
+    lon: np.ndarray,
+    lat: np.ndarray,
+    depth: int,
+    res_deg: float,
+    *,
+    oversample: int = 1,
+    nodata=None,
+) -> CategoryStats:
+    """Bin a categorical lon/lat raster into per-cell class fractions.
+
+    ``codes`` has shape (len(lat), len(lon)) and holds class labels - habitat
+    types, land cover, a legend's integer keys. They are grouped, never
+    averaged: taking the mean of two class codes, or interpolating between them,
+    would invent a class that is not in the legend.
+
+    Fractional cover rather than a majority vote, for three reasons: a vote
+    discards everything but the winner, a vote cannot be rolled up the hierarchy
+    (the majority of four majorities is not the majority of the whole), and a
+    fraction is what habitat-suitability and reporting work actually asks for.
+    The dominant class is still available, from the fractions, through
+    :meth:`CategoryStats.dominant`.
+
+    ``nodata`` is excluded, as are NaN entries of a floating-point array; both
+    reduce ``coverage`` rather than becoming a class of their own.
+    """
+    from healpix_geo import nested
+
+    codes = np.asarray(codes)
+    if codes.shape != (lat.size, lon.size):
+        raise ValueError(f"codes shape {codes.shape} != (lat, lon) {(lat.size, lon.size)}")
+    check_binning_valid(depth, res_deg, float(np.mean(lat)), oversample)
+
+    keep = np.ones(codes.shape, dtype=bool)
+    if codes.dtype.kind == "f":
+        keep &= np.isfinite(codes)
+    if nodata is not None:
+        keep &= codes != nodata
+    if not keep.any():
+        raise ValueError("every pixel is nodata; nothing to bin")
+
+    v, lo, la, area = _samples(codes, lon, lat, res_deg, oversample, keep)
+
+    cells = nested.lonlat_to_healpix(lo, la, np.uint8(depth), ellipsoid=ELLIPSOID)
+    ids, cell_inv = np.unique(cells, return_inverse=True)
+    classes, class_inv = np.unique(v, return_inverse=True)
+
+    # one group per (cell, class) pair
+    key = cell_inv.astype(np.int64) * classes.size + class_inv.astype(np.int64)
+    pairs, pair_inv = np.unique(key, return_inverse=True)
+    pair_area = np.bincount(pair_inv, weights=area, minlength=pairs.size)
+    cell_of_pair = (pairs // classes.size).astype(np.int64)
+    class_of_pair = (pairs % classes.size).astype(np.int64)
+
+    cell_area_sum = np.bincount(cell_inv, weights=area, minlength=ids.size)
+    cell_area = 4.0 * np.pi * _R**2 / (12.0 * 4.0**depth)
+
+    return CategoryStats(
+        depth=int(depth),
+        cell_ids=ids.astype(np.uint64),
+        classes=classes,
+        cell_index=cell_of_pair,
+        class_index=class_of_pair,
+        fraction=pair_area / cell_area_sum[cell_of_pair],
+        coverage=cell_area_sum / cell_area,
+        oversample=int(oversample),
+    )
+
+
+def coarsen_categories(stats: CategoryStats, depth: int) -> CategoryStats:
+    """Aggregate class fractions to a coarser ``depth``, exactly.
+
+    Same parentage and same weights as :func:`coarsen`: a parent's share of a
+    class is its children's shares averaged by the source area each child
+    carried. Because that is a weighted mean, it is associative, so this equals
+    binning the source to ``depth`` directly.
+
+    Note what this does *not* do: it does not take a majority of the children's
+    dominant classes. That would be a different, wrong answer - a class can be
+    the largest in no child and still the largest in the parent. The dominant
+    class of the result is recomputed from the rolled-up fractions.
+    """
+    if depth > stats.depth:
+        raise ValueError(f"coarsen only goes to a coarser depth: {depth} > {stats.depth}")
+    if depth == stats.depth:
+        return stats
+
+    shift = np.uint64(2 * (stats.depth - depth))
+    ids, cell_inv = np.unique(stats.cell_ids >> shift, return_inverse=True)
+
+    w = np.asarray(stats.coverage, dtype=float)
+    parent_of_child = cell_inv.astype(np.int64)
+    n_classes = int(stats.classes.size)
+
+    key = parent_of_child[stats.cell_index] * n_classes + stats.class_index
+    pairs, pair_inv = np.unique(key, return_inverse=True)
+    num = np.bincount(pair_inv, weights=stats.fraction * w[stats.cell_index],
+                      minlength=pairs.size)
+    den = np.bincount(parent_of_child, weights=w, minlength=ids.size)
+    cell_of_pair = (pairs // n_classes).astype(np.int64)
+
+    return CategoryStats(
+        depth=int(depth),
+        cell_ids=ids.astype(np.uint64),
+        classes=stats.classes,
+        cell_index=cell_of_pair,
+        class_index=(pairs % n_classes).astype(np.int64),
+        fraction=num / den[cell_of_pair],
+        coverage=den / 4.0 ** (stats.depth - depth),
         oversample=stats.oversample,
     )
