@@ -1,0 +1,209 @@
+{
+  "method": "authalic-sphere polygon integration on WGS84",
+  "authalic_radius_m": 6371007.181,
+  "nominal_resolution_m": 10000.0,
+  "regions": {
+    "celtic_sea": {
+      "method_check_rel_error": 1.542e-13,
+      "bbox": [
+        -11.0,
+        48.0,
+        -5.0,
+        52.0
+      ],
+      "grids": {
+        "lonlat_0.0833deg": {
+          "cells": 3456,
+          "min_km2": 53.1157,
+          "max_km2": 57.5763,
+          "mean_km2": 55.3679,
+          "max_over_min": 1.08398,
+          "area_cv_pct": 2.3749,
+          "note": "BMD's global CHELSA grid; not equal-area"
+        },
+        "eea_10km": {
+          "cells": 2915,
+          "min_km2": 100.0,
+          "max_km2": 100.0,
+          "mean_km2": 100.0,
+          "max_over_min": 1.0,
+          "area_cv_pct": 0.0,
+          "note": "ETRS89-LAEA: equal-area by construction"
+        },
+        "utm_10km": {
+          "cells": 2070,
+          "min_km2": 99.8662,
+          "max_km2": 100.08,
+          "mean_km2": 100.0248,
+          "max_over_min": 1.00214,
+          "area_cv_pct": 0.0605,
+          "note": "transverse Mercator, area scales as k^2; measured over its own zone -11.0..-5.0 deg"
+        },
+        "webmercator_10km": {
+          "cells": 4828,
+          "min_km2": 37.9197,
+          "max_km2": 44.8238,
+          "mean_km2": 41.311,
+          "max_over_min": 1.182072,
+          "area_cv_pct": 4.8944,
+          "note": "cautionary case: never for area statistics"
+        },
+        "healpix_depth9": {
+          "cells": 7539,
+          "min_km2": 162.1455,
+          "max_km2": 162.1455,
+          "mean_km2": 162.1455,
+          "max_over_min": 1.0,
+          "area_cv_pct": 0.0,
+          "note": "equal-area by construction; 12*4^depth cells partition the ellipsoid",
+          "four_vertex_polygon_check": {
+            "mean_km2": 162.1455,
+            "bias_vs_exact_pct": -0.0,
+            "comment": "a 4-corner polygon understates a curved cell; the exact value stands"
+          }
+        },
+        "healpix_depth10": {
+          "cells": 29677,
+          "min_km2": 40.5364,
+          "max_km2": 40.5364,
+          "mean_km2": 40.5364,
+          "max_over_min": 1.0,
+          "area_cv_pct": 0.0,
+          "note": "equal-area by construction; 12*4^depth cells partition the ellipsoid",
+          "four_vertex_polygon_check": {
+            "mean_km2": 40.5364,
+            "bias_vs_exact_pct": -0.0,
+            "comment": "a 4-corner polygon understates a curved cell; the exact value stands"
+          }
+        }
+      },
+      "equal_area_assumption_cost": {
+        "lonlat": {
+          "unweighted_mean": 0.5,
+          "area_weighted_mean": 0.506856,
+          "relative_error_pct": -1.3527
+        },
+        "eea_10km": {
+          "unweighted_mean": 0.5,
+          "area_weighted_mean": 0.5,
+          "relative_error_pct": -0.0
+        },
+        "utm_10km": {
+          "unweighted_mean": 0.5,
+          "area_weighted_mean": 0.500159,
+          "relative_error_pct": -0.0317
+        },
+        "webmercator_10km": {
+          "unweighted_mean": 0.5,
+          "area_weighted_mean": 0.514129,
+          "relative_error_pct": -2.7481
+        },
+        "healpix": {
+          "relative_error_pct": 0.0,
+          "comment": "no weighting needed: the cells are already equal-area"
+        }
+      }
+    },
+    "europe": {
+      "method_check_rel_error": 2.733e-13,
+      "bbox": [
+        -25.0,
+        34.0,
+        45.0,
+        72.0
+      ],
+      "grids": {
+        "lonlat_0.0833deg": {
+          "cells": 383040,
+          "min_km2": 26.7972,
+          "max_km2": 71.1292,
+          "mean_km2": 50.902,
+          "max_over_min": 2.654355,
+          "area_cv_pct": 25.4334,
+          "note": "BMD's global CHELSA grid; not equal-area"
+        },
+        "eea_10km": {
+          "cells": 285390,
+          "min_km2": 100.0,
+          "max_km2": 100.0,
+          "mean_km2": 100.0,
+          "max_over_min": 1.0,
+          "area_cv_pct": 0.0,
+          "note": "ETRS89-LAEA: equal-area by construction"
+        },
+        "utm_10km": {
+          "cells": 23744,
+          "min_km2": 99.7519,
+          "max_km2": 100.08,
+          "mean_km2": 99.996,
+          "max_over_min": 1.003289,
+          "area_cv_pct": 0.0915,
+          "note": "transverse Mercator, area scales as k^2; measured over its own zone 7.0..13.0 deg"
+        },
+        "webmercator_10km": {
+          "cells": 603720,
+          "min_km2": 9.596,
+          "max_km2": 68.6022,
+          "mean_km2": 32.4137,
+          "max_over_min": 7.149075,
+          "area_cv_pct": 53.5912,
+          "note": "cautionary case: never for area statistics"
+        },
+        "healpix_depth9": {
+          "cells": 619672,
+          "min_km2": 162.1455,
+          "max_km2": 162.1455,
+          "mean_km2": 162.1455,
+          "max_over_min": 1.0,
+          "area_cv_pct": 0.0,
+          "note": "equal-area by construction; 12*4^depth cells partition the ellipsoid",
+          "four_vertex_polygon_check": {
+            "mean_km2": 692.8242,
+            "bias_vs_exact_pct": 327.286,
+            "comment": "a 4-corner polygon understates a curved cell; the exact value stands"
+          }
+        },
+        "healpix_depth10": {
+          "cells": 2474919,
+          "min_km2": 40.5364,
+          "max_km2": 40.5364,
+          "mean_km2": 40.5364,
+          "max_over_min": 1.0,
+          "area_cv_pct": 0.0,
+          "note": "equal-area by construction; 12*4^depth cells partition the ellipsoid",
+          "four_vertex_polygon_check": {
+            "mean_km2": 173.4563,
+            "bias_vs_exact_pct": 327.903,
+            "comment": "a 4-corner polygon understates a curved cell; the exact value stands"
+          }
+        }
+      },
+      "equal_area_assumption_cost": {
+        "lonlat": {
+          "unweighted_mean": 0.5,
+          "area_weighted_mean": 0.573251,
+          "relative_error_pct": -12.7781
+        },
+        "eea_10km": {
+          "unweighted_mean": 0.5,
+          "area_weighted_mean": 0.5,
+          "relative_error_pct": -0.0
+        },
+        "utm_10km": {
+          "unweighted_mean": 0.5,
+          "area_weighted_mean": 0.50024,
+          "relative_error_pct": -0.048
+        },
+        "webmercator_10km": {
+          "unweighted_mean": 0.5,
+          "area_weighted_mean": 0.652115,
+          "relative_error_pct": -23.3264
+        },
+        "healpix": {
+          "relative_error_pct": 0.0,
+          "comment": "no weighting needed: the cells are already equal-area"
+        }
+      }
+    }
+  }
+}
