@@ -24,10 +24,19 @@ much as its arithmetic:
      that matters most for bio4).
 
 Run: pixi run -e test python examples/bmd_celtic_sea_grids.py
+     pixi run -e test python examples/bmd_celtic_sea_grids.py --depths
+
+``--depths`` additionally sweeps the store's depth against the 1 km grid, which
+is how to read the worst-case figures below: the residual is a *sampling* error,
+not a storage one, and it is set by how many stored cells fall in a target
+square. It is a different budget from a lossy codec's, which healpix-compress
+bounds per value at ``1 / (2 * quantification_value)`` - half a storage step,
+0.05 degC for CHELSA's scale of 0.1, not half a degree.
 """
 
 import json
 import math
+import sys
 import time
 from pathlib import Path
 
@@ -100,7 +109,11 @@ def write_geotiff(path, grid, values, *, units, long_name):
 
 
 def agree(a, b):
-    """Difference statistics over squares both arrays answered."""
+    """Difference statistics over squares both arrays answered.
+
+    The exceedance counts matter more than the maximum: a single worst square
+    out of two hundred thousand says little about the product.
+    """
     both = np.isfinite(a) & np.isfinite(b)
     if not both.any():
         return {"squares_compared": 0}
@@ -108,7 +121,40 @@ def agree(a, b):
     return {"squares_compared": int(both.sum()),
             "mean_abs_diff_degC": round(float(d.mean()), 4),
             "p99_abs_diff_degC": round(float(np.percentile(d, 99)), 4),
-            "max_abs_diff_degC": round(float(d.max()), 4)}
+            "max_abs_diff_degC": round(float(d.max()), 4),
+            "pct_above_0.1_degC": round(100 * float((d > 0.1).mean()), 3),
+            "pct_above_0.5_degC": round(100 * float((d > 0.5).mean()), 4)}
+
+
+def store_depth_sweep(win, resolution_m=1_000.0, depths=(11, 12, 13, 14)):
+    """How deep must the store be to serve a grid of ``resolution_m``?
+
+    The same target grid, the same reference, the store rebuilt at each depth.
+    Each depth halves the cell edge, so it quadruples the stored cells falling
+    in a square and should roughly halve the sampling error.
+    """
+    grid = ReportingGrid.eea(resolution_m, BBOX)
+    ref = direct_reference(win, grid)
+    swept = {}
+    for depth in depths:
+        s = needed_oversample(depth, win.res_deg, (BBOX[1] + BBOX[3]) / 2)
+        ds, _ = chelsa.convert(BIO, BBOX, depth, pad_deg=0.0, oversample=s)
+        op = build_operator(grid, depth, samples_per_axis=SAMPLES)
+        values, _ = op.apply(ds[f"bio{BIO}"].values, ds["cell_ids"].values)
+        swept[depth] = {
+            "cell_size_m": round(cell_size_m(depth)), "cells": int(ds["cell_ids"].size),
+            "oversample": s,
+            "store_cells_per_square": round((resolution_m / cell_size_m(depth)) ** 2, 2),
+            **agree(ref, values),
+        }
+        r = swept[depth]
+        print(f"  depth {depth} ({r['cell_size_m']:5d} m, {r['cells']:8d} cells, "
+              f"{r['store_cells_per_square']:5.2f} cells/square): "
+              f"mean {r['mean_abs_diff_degC']:.4f}  p99 {r['p99_abs_diff_degC']:.4f}  "
+              f"max {r['max_abs_diff_degC']:.4f}  >0.1 {r['pct_above_0.1_degC']:6.3f}%  "
+              f">0.5 {r['pct_above_0.5_degC']:.4f}%")
+    return {"grid": f"EEA {resolution_m/1000:.0f} km", "squares": grid.n_squares,
+            "by_depth": swept}
 
 
 def main():
@@ -183,6 +229,11 @@ def main():
     report["cross_grid_spread_degC"] = round(spread, 4)
     print("\narea mean per grid (degC):", report["cross_grid_area_mean_degC"],
           f"-> spread {spread:.4f}")
+
+    if "--depths" in sys.argv:
+        print(f"\nstore depth needed to serve EEA 1 km "
+              f"(source is ~{pixel_size_m(win.res_deg, mid_lat):.0f} m here):")
+        report["store_depth_sweep"] = store_depth_sweep(win)
 
     path = OUT / "bmd_celtic_sea_grids.json"
     path.write_text(json.dumps(report, indent=2))
