@@ -18,9 +18,10 @@ def small_dataset():
 def test_dataset_declares_grid4earth_dggs_convention():
     ds = small_dataset()
     assert ds.attrs["zarr_conventions"][0]["name"] == "dggs"
+    assert ds.attrs["Conventions"] == "CF-1.13"  # the CF HEALPix grid mapping is 1.13+
     assert ds.attrs["dggs"] == {
         "name": "healpix", "refinement_level": 8, "indexing_scheme": "nested",
-        "ellipsoid": {"name": "wgs84", "semi_major_axis": 6378137.0, "inverse_flattening": 298.257223563},
+        "ellipsoid": {"name": "WGS84", "semi_major_axis": 6378137.0, "inverse_flattening": 298.257223563},
         "spatial_dimension": "cells", "coordinate": "cell_ids", "compression": "none",
     }
     assert ds["crs"].attrs["grid_mapping_name"] == "healpix"
