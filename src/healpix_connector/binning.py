@@ -138,3 +138,58 @@ def bin_to_cells(
         coverage=wsum / cell_area,
         oversample=s,
     )
+
+
+def coarsen(stats: CellStats, depth: int) -> CellStats:
+    """Aggregate ``stats`` to a coarser ``depth`` by NESTED parentage.
+
+    ``parent = cell >> 2 * (stats.depth - depth)``, which needs no coordinates, no
+    reprojection and no spatial join: the cell id *is* the position, and the
+    parentage is a bit shift.
+
+    The result is exact, not an approximation. Each cell's weight is the source
+    area that fell in it, recovered as ``coverage * cell_area`` - constant per
+    depth - and a weighted mean is associative, so regrouping the same samples
+    under their parents gives the same answer as binning them to ``depth``
+    directly, to floating point. The variance is pooled the same way, which is
+    why ``std`` survives the aggregation rather than having to be recomputed:
+
+        var_p = sum_i w_i (var_i + (mean_i - mean_p)^2) / sum_i w_i
+
+    This holds because HEALPix cells of one depth partition their parent exactly
+    and all have equal area. It does not hold for a lon/lat grid without carrying
+    a cos(lat) weight, and there is no parentage at all across UTM zones.
+    """
+    if depth > stats.depth:
+        raise ValueError(f"coarsen only goes to a coarser depth: {depth} > {stats.depth}")
+    if depth == stats.depth:
+        return stats
+    shift = np.uint64(2 * (stats.depth - depth))
+    parents = stats.cell_ids >> shift
+    ids, inv = np.unique(parents, return_inverse=True)
+
+    # the weight is the source area in the cell; cell_area is a common factor per
+    # depth, so coverage alone is a correct relative weight
+    w = np.asarray(stats.coverage, dtype=float)
+    wsum = np.bincount(inv, weights=w, minlength=ids.size)
+    mean = np.bincount(inv, weights=w * stats.mean, minlength=ids.size) / wsum
+    spread = (stats.mean - mean[inv]) ** 2 + np.asarray(stats.std, dtype=float) ** 2
+    var = np.bincount(inv, weights=w * spread, minlength=ids.size) / wsum
+
+    minimum = np.full(ids.size, np.inf)
+    maximum = np.full(ids.size, -np.inf)
+    np.minimum.at(minimum, inv, stats.minimum)
+    np.maximum.at(maximum, inv, stats.maximum)
+
+    return CellStats(
+        depth=int(depth),
+        cell_ids=ids.astype(np.uint64),
+        mean=mean,
+        std=np.sqrt(var),
+        minimum=minimum,
+        maximum=maximum,
+        pixel_count=np.bincount(inv, weights=stats.pixel_count, minlength=ids.size),
+        # the children's area summed, over the larger parent cell
+        coverage=wsum / 4.0 ** (stats.depth - depth),
+        oversample=stats.oversample,
+    )

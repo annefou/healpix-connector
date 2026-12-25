@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from healpix_connector.binning import bin_to_cells, check_binning_valid
+from healpix_connector.binning import coarsen, bin_to_cells, check_binning_valid
 from healpix_connector.conventions import ELLIPSOID
 
 RES = 1 / 120  # 30 arc-seconds, like CHELSA
@@ -123,3 +123,70 @@ def test_oversampling_fills_cells_that_centres_leave_empty():
     assert found[0] <= found[1] <= found[2], found
     coarse = bin_to_cells(vals, lon, lat, depth=9, res_deg=RES)
     assert found[0] > coarse.cell_ids.size  # finer depth really does resolve more
+
+
+# ---------------------------------------------------------------- coarsen
+
+
+def _synthetic(depth, oversample=1, res_deg=1 / 120):
+    """A field with structure in both axes, binned at one depth."""
+    lon = np.arange(-4.0, -3.0, res_deg)
+    lat = np.arange(41.0, 40.0, -res_deg)
+    LON, LAT = np.meshgrid(lon, lat)
+    vals = 10.0 + 3.0 * np.sin(np.radians(LON * 40)) + 2.0 * LAT
+    return bin_to_cells(vals, lon, lat, depth, res_deg, oversample=oversample), vals, lon, lat
+
+
+def test_coarsening_equals_binning_directly_at_the_coarse_depth():
+    """The claim: a weighted mean is associative, so the pyramid is exact."""
+    res = 1 / 120
+    fine, vals, lon, lat = _synthetic(9, oversample=4, res_deg=res)
+    for depth in (8, 7, 6):
+        direct = bin_to_cells(vals, lon, lat, depth, res, oversample=4)
+        rolled = coarsen(fine, depth)
+        assert np.array_equal(rolled.cell_ids, direct.cell_ids)
+        # relative, because the only difference is the order of a few million
+        # floating-point additions
+        assert np.allclose(rolled.mean, direct.mean, rtol=1e-11, atol=0)
+        assert np.allclose(rolled.std, direct.std, rtol=1e-8, atol=1e-12)
+        assert np.allclose(rolled.coverage, direct.coverage, rtol=1e-12, atol=0)
+        assert np.array_equal(rolled.minimum, direct.minimum)
+        assert np.array_equal(rolled.maximum, direct.maximum)
+        assert rolled.pixel_count.sum() == direct.pixel_count.sum()
+
+
+def test_coarsening_one_depth_at_a_time_matches_going_straight_there():
+    fine, *_ = _synthetic(9, oversample=2)
+    step = coarsen(coarsen(coarsen(fine, 8), 7), 6)
+    jump = coarsen(fine, 6)
+    assert np.array_equal(step.cell_ids, jump.cell_ids)
+    assert np.allclose(step.mean, jump.mean, rtol=1e-11, atol=0)
+    assert np.allclose(step.std, jump.std, rtol=1e-8, atol=1e-12)
+
+
+def test_parents_are_the_cell_ids_shifted():
+    fine, *_ = _synthetic(9)
+    out = coarsen(fine, 7)
+    assert np.array_equal(out.cell_ids, np.unique(fine.cell_ids >> np.uint64(4)))
+
+
+def test_coarsen_refuses_to_go_finer_and_is_a_no_op_at_the_same_depth():
+    fine, *_ = _synthetic(9)
+    with pytest.raises(ValueError, match="coarser depth"):
+        coarsen(fine, 10)
+    assert coarsen(fine, 9) is fine
+
+
+def test_an_unweighted_roll_up_is_not_the_same_answer():
+    """Why the weights are carried: ignoring them is wrong at partial cells."""
+    fine, vals, lon, lat = _synthetic(9, oversample=4)
+    direct = bin_to_cells(vals, lon, lat, 7, 1 / 120, oversample=4)
+    parents = fine.cell_ids >> np.uint64(4)
+    ids, inv = np.unique(parents, return_inverse=True)
+    naive = np.bincount(inv, weights=fine.mean) / np.bincount(inv)
+    assert np.array_equal(ids, direct.cell_ids)
+    # the weighted roll-up is exact; the unweighted one is not
+    exact = np.abs(coarsen(fine, 7).mean - direct.mean).max()
+    unweighted = np.abs(naive - direct.mean).max()
+    assert exact < 1e-9                  # floating point only
+    assert unweighted > 1e4 * exact      # the weights are what make it exact
