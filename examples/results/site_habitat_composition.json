@@ -1,0 +1,46 @@
+{
+  "data": {
+    "habitat": "synthetic",
+    "sites": "synthetic",
+    "blocked": "every public route to Natura 2000 and EUNIS was unreachable; see this script's docstring"
+  },
+  "depth": 10,
+  "cell_area_km2": 40.5364,
+  "sites": {
+    "XX0000001": {
+      "name": "Synthetic coastal site",
+      "cells_covering": 110,
+      "cells_interior": 60,
+      "area_lower_km2": 2432.182,
+      "area_upper_km2": 4459.001,
+      "composition_fraction": {
+        "Woodland": 0.455336,
+        "Marine benthic": 0.227082,
+        "Coastal dune": 0.169735,
+        "Wetland": 0.09399,
+        "Grassland": 0.053857
+      },
+      "composition_from_rollup_max_abs_diff": 4.58e-16,
+      "area_bracket_by_depth": {
+        "8": {
+          "lower_km2": 0.0,
+          "upper_km2": 6485.82,
+          "bracket_km2": 6485.82,
+          "cells": 10
+        },
+        "10": {
+          "lower_km2": 2432.182,
+          "upper_km2": 4459.001,
+          "bracket_km2": 2026.819,
+          "cells": 110
+        },
+        "12": {
+          "lower_km2": 3453.192,
+          "upper_km2": 3959.897,
+          "bracket_km2": 506.705,
+          "cells": 1563
+        }
+      }
+    }
+  }
+}
