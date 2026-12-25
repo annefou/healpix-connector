@@ -1,0 +1,149 @@
+{
+  "question": "can one HEALPix store serve the EEA reporting grid on request",
+  "source": {
+    "dataset": "CHELSA v2.1 bio1",
+    "doi": "10.16904/envidat.228",
+    "url": "https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/1981-2010/bio/CHELSA_bio1_1981-2010_V.2.1.tif",
+    "resolution_arcsec": 30.0,
+    "window_bbox": [
+      -6.0,
+      38.0,
+      -3.0,
+      41.0
+    ],
+    "window_shape": [
+      360,
+      360
+    ]
+  },
+  "reporting_grid": {
+    "crs": "EPSG:3035",
+    "resolution_m": 10000.0,
+    "squares": 1248,
+    "squares_answered": 926,
+    "reference_subpixel": 4,
+    "reference_build_s": 1.37
+  },
+  "depths": {
+    "depth9": {
+      "cell_size_m": 12734,
+      "oversample_used": 1,
+      "cells_in_store": 594,
+      "cells_per_10km_square": 0.6,
+      "predicted_centre_noise_pct_of_sd": 127.3,
+      "store_build_s": 0.03,
+      "operator_build_s": 0.12,
+      "apply_s": 0.0115,
+      "second_grid_s": 0.0,
+      "squares_100km": 18,
+      "vs_reference": {
+        "squares_compared": 926,
+        "mean_abs_diff_degC": 0.1893,
+        "p99_abs_diff_degC": 1.3152,
+        "max_abs_diff_degC": 2.1273,
+        "squares_over_0p1_degC_pct": 52.48
+      },
+      "mean_coverage": 0.92
+    },
+    "depth10": {
+      "cell_size_m": 6367,
+      "oversample_used": 2,
+      "cells_in_store": 2239,
+      "cells_per_10km_square": 2.5,
+      "predicted_centre_noise_pct_of_sd": 63.7,
+      "store_build_s": 0.09,
+      "operator_build_s": 0.08,
+      "apply_s": 0.0064,
+      "second_grid_s": 0.0,
+      "squares_100km": 17,
+      "vs_reference": {
+        "squares_compared": 926,
+        "mean_abs_diff_degC": 0.0747,
+        "p99_abs_diff_degC": 0.4717,
+        "max_abs_diff_degC": 0.7536,
+        "squares_over_0p1_degC_pct": 23.65
+      },
+      "mean_coverage": 0.922
+    },
+    "depth11": {
+      "cell_size_m": 3183,
+      "oversample_used": 3,
+      "cells_in_store": 8704,
+      "cells_per_10km_square": 9.9,
+      "predicted_centre_noise_pct_of_sd": 31.8,
+      "store_build_s": 0.21,
+      "operator_build_s": 0.08,
+      "apply_s": 0.0079,
+      "second_grid_s": 0.01,
+      "squares_100km": 17,
+      "vs_reference": {
+        "squares_compared": 926,
+        "mean_abs_diff_degC": 0.0278,
+        "p99_abs_diff_degC": 0.1837,
+        "max_abs_diff_degC": 0.5617,
+        "squares_over_0p1_degC_pct": 4.97
+      },
+      "mean_coverage": 0.925
+    },
+    "depth12": {
+      "cell_size_m": 1592,
+      "oversample_used": 6,
+      "cells_in_store": 34374,
+      "cells_per_10km_square": 39.5,
+      "predicted_centre_noise_pct_of_sd": 15.9,
+      "store_build_s": 0.9,
+      "operator_build_s": 0.07,
+      "apply_s": 0.0075,
+      "second_grid_s": 0.0,
+      "squares_100km": 17,
+      "vs_reference": {
+        "squares_compared": 926,
+        "mean_abs_diff_degC": 0.0136,
+        "p99_abs_diff_degC": 0.1315,
+        "max_abs_diff_degC": 0.3771,
+        "squares_over_0p1_degC_pct": 1.51
+      },
+      "mean_coverage": 0.928
+    }
+  },
+  "point_methods": {
+    "nearest": {
+      "depth": 12,
+      "cells_read": 1248,
+      "operator_build_s": 0.08,
+      "apply_s": 0.0012,
+      "vs_reference": {
+        "squares_compared": 870,
+        "mean_abs_diff_degC": 0.2451,
+        "p99_abs_diff_degC": 1.6463,
+        "max_abs_diff_degC": 2.5173,
+        "squares_over_0p1_degC_pct": 62.18
+      }
+    },
+    "bilinear": {
+      "depth": 12,
+      "cells_read": 4473,
+      "operator_build_s": 0.09,
+      "apply_s": 0.002,
+      "vs_reference": {
+        "squares_compared": 856,
+        "mean_abs_diff_degC": 0.2111,
+        "p99_abs_diff_degC": 1.3365,
+        "max_abs_diff_degC": 2.1288,
+        "squares_over_0p1_degC_pct": 57.01
+      }
+    }
+  },
+  "europe": {
+    "bbox": [
+      -25.0,
+      34.0,
+      45.0,
+      72.0
+    ],
+    "squares": 285390,
+    "sample_points": 28539000,
+    "operator_build_s": 19.2,
+    "operator_memory_mb": 456.6
+  }
+}

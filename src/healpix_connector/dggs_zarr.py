@@ -1,8 +1,18 @@
-"""GRID4EARTH DGGS-Zarr metadata, matching healpix-convert's output exactly.
+"""GRID4EARTH DGGS-Zarr metadata, matching healpix-convert's output.
 
-Group attributes carry the zarr-conventions/dggs v1 declaration; a scalar
-``crs`` variable carries the CF HEALPix grid mapping; the cell-id coordinate is
-``cell_ids`` with the CF ``healpix_index`` standard name.
+The convention is healpix-convert's ``core/healpix_conventions.py`` and
+``core/metadata.py`` - the public GRID4EARTH converter - against the external
+spec it cites, zarr-conventions/dggs v1. Group attributes carry the dggs v1
+declaration; a scalar ``crs`` variable carries the CF HEALPix grid mapping; the
+cell-id coordinate is ``cell_ids`` with the CF ``healpix_index`` standard name;
+every data variable points at ``crs`` through ``grid_mapping`` and at the cell
+ids through ``coordinates`` (xarray emits the latter itself on encode, so it is
+not set here: setting it in both attrs and encoding is an error).
+
+Other HEALPix-Zarr writers in this space use a shorter form - ``grid_name``,
+``level``, and a plain ``"WGS84"`` string, all on the cell-ids array rather than
+on the group. That carries the same four facts but is not the GRID4EARTH
+convention and is not what this module emits.
 """
 
 from __future__ import annotations
@@ -15,12 +25,20 @@ DGGS_CONVENTION = {
     "description": "Discrete Global Grid Systems convention for zarr",
 }
 
-WGS84 = {"name": "wgs84", "semi_major_axis": 6378137.0, "inverse_flattening": 298.257223563}
+# The CF HEALPix grid mapping is CF 1.13 and later. healpix-convert writes this
+# in the root group only, so that it cannot go stale in a child; every dataset
+# here is written as a single root group, which satisfies that.
+CF_CONVENTIONS = "CF-1.13"
+
+# healpix-convert normalises the ellipsoid name to upper case; the dggs v1 schema
+# only types it as a string, so the case comes from the converter, not the spec.
+WGS84 = {"name": "WGS84", "semi_major_axis": 6378137.0, "inverse_flattening": 298.257223563}
 
 
 def dggs_attrs(depth: int) -> dict:
     """Group attributes declaring a NESTED WGS84 HEALPix grid at ``depth``."""
     return {
+        "Conventions": CF_CONVENTIONS,
         "zarr_conventions": [DGGS_CONVENTION],
         "dggs": {
             "name": "healpix",

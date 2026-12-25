@@ -42,6 +42,8 @@ import numpy as np
 from healpix_convert.converters.climatedt import ClimateDTConverter
 from healpix_convert.settings import climatedt as cfg
 
+from healpix_connector.resampling import take_by_cell
+
 #: What healpix-convert says this source is. Kept as a reference, not a copy.
 SOURCE = {
     "name": "Climate DT (DestinE)",
@@ -97,6 +99,7 @@ class MonthConverter(ClimateDTConverter):
         """The GRIB as an xarray dataset, opened the way the converter opens it."""
         self._load_dataset(self.download())
         return self._ds
+
 
 
 @dataclass(frozen=True)
@@ -205,16 +208,14 @@ class MonthlySampler:
         """One field onto ``cell_ids``; with PSF, also the cells held at the bound."""
         if self.method == "bilinear_conservative":
             mean, _ = self._resampler(data)
-            order = np.searchsorted(self._resampler.cell_ids, self.cell_ids.astype(np.uint64))
-            return mean[order], None
+            return take_by_cell(mean, self._resampler.cell_ids, self.cell_ids), None
         bounded = self.method == "psf" and name in LOWER_BOUND
         if bounded:
             res = self._resampler.resample(data, clip=(LOWER_BOUND[name], None))
         else:
             res = self._resampler.resample(data)
-        order = np.searchsorted(np.asarray(res.cell_ids), self.cell_ids)
         n = int(np.sum(np.asarray(res.n_clipped_low))) if bounded else None
-        return np.asarray(res.cell_data, dtype=float)[order], n
+        return take_by_cell(res.cell_data, res.cell_ids, self.cell_ids), n
 
     def month(self, year: int, month: int) -> MonthlyMeans:
         from healpix_connector.conventions import cell_size_m

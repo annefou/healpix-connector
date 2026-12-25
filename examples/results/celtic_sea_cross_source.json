@@ -1,0 +1,94 @@
+{
+  "question": "do three sources with three geometries meet on one index?",
+  "region": {
+    "bbox": [
+      -11.0,
+      48.0,
+      -5.0,
+      52.0
+    ],
+    "depth": 11,
+    "cell_size_m": 3183,
+    "cell_area_km2": 10.1341
+  },
+  "occurrences": {
+    "statistics": {
+      "records": 45481,
+      "species": 1194,
+      "taxa": 1524,
+      "datasets": 29,
+      "year_range": [
+        2020,
+        2020
+      ]
+    },
+    "kept_in_region": 44289,
+    "cells_occupied": 712,
+    "state_their_uncertainty": 1617,
+    "state_their_uncertainty_pct": 3.65,
+    "carry_obis_flags": 0,
+    "flags_seen": [],
+    "datasets": 29,
+    "taxonomy": "WoRMS",
+    "retrieved_at": "2026-12-25T20:38:54+00:00",
+    "note": "an unstated uncertainty stays unstated; GBIF's cube SQL would substitute 1000 m here"
+  },
+  "predictor": {
+    "dataset": "CHELSA v2.1 bio5",
+    "units": "degC",
+    "long_name": "Mean daily maximum air temperature of the warmest month (BIO5)",
+    "built_at_depth": 13,
+    "rolled_up_to_depth": 11,
+    "provenance": {
+      "dataset": "CHELSA v2.1 bio5 on HEALPix depth 11",
+      "dataset_doi": "10.16904/envidat.228",
+      "license": "CC0-1.0",
+      "source_depth": 11,
+      "sampled_at_depth": 11,
+      "valid_time": "climatology",
+      "period": [
+        "1981-01-01",
+        "2010-12-31"
+      ],
+      "resampling_method": "area-weighted binning of source pixel centres into WGS84 HEALPix cells",
+      "producer": "healpix-connector 0.2.0"
+    }
+  },
+  "join": {
+    "records": 44289,
+    "with_a_predictor_value": 44289,
+    "seconds": 0.58,
+    "how": "exact integer match on cell id; no nearest neighbour"
+  },
+  "per_cell": {
+    "cells": 712,
+    "records_per_cell": {
+      "min": 1,
+      "max": 1182,
+      "median": 9.0
+    },
+    "species_richness": {
+      "min": 1,
+      "max": 270,
+      "median": 6.0
+    },
+    "density_per_km2": {
+      "max": 116.636
+    },
+    "spearman_richness_vs_predictor": -0.0881,
+    "spearman_caveat": "bio5 is a terrestrial air-temperature layer; this number demonstrates an analysable table, not an ecological result"
+  },
+  "delivered_on_eea_10km": {
+    "crs": "EPSG:3035",
+    "richness": {
+      "squares": 2915,
+      "squares_answered": 500,
+      "max": 152.7273
+    },
+    "density_per_km2": {
+      "squares": 2915,
+      "squares_answered": 500,
+      "max": 41.6416
+    }
+  }
+}

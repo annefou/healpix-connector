@@ -28,6 +28,29 @@ import numpy as np
 from healpix_connector.conventions import ELLIPSOID
 
 
+def take_by_cell(values, have, want) -> np.ndarray:
+    """``values`` (..., len(have)) placed onto the cells ``want``, NaN where absent.
+
+    A join **by cell id**, not by position. A resampler is free to return a set of
+    cells that is not the ``out_cell_ids`` it was given: ordered differently, or
+    short of the cells its kernel could not compute. A bare ``searchsorted`` would
+    then hand back the neighbouring cell's value, which is wrong and silent,
+    whereas a cell that is genuinely absent must read NaN.
+    """
+    have = np.asarray(have, dtype=np.uint64)
+    want = np.asarray(want, dtype=np.uint64)
+    values = np.asarray(values, dtype=float)
+    out = np.full(values.shape[:-1] + want.shape, np.nan)
+    if have.size == 0 or want.size == 0:
+        return out
+    order = np.argsort(have, kind="stable")
+    sorted_have = have[order]
+    pos = np.clip(np.searchsorted(sorted_have, want), 0, sorted_have.size - 1)
+    hit = sorted_have[pos] == want
+    out[..., hit] = values[..., order[pos[hit]]]
+    return out
+
+
 class BilinearConservative:
     """Operator from fixed source samples (geodetic lon/lat) onto fixed WGS84 cells.
 
@@ -52,13 +75,7 @@ class BilinearConservative:
         self._full = self._place(self._op.resample(np.ones(lon.size), conservative=True))
 
     def _place(self, res) -> np.ndarray:
-        cid = np.asarray(res.cell_ids, dtype=np.uint64)
-        data = np.asarray(res.cell_data, dtype=float)
-        out = np.full(data.shape[:-1] + (self.cell_ids.size,), np.nan)
-        pos = np.clip(np.searchsorted(self.cell_ids, cid), 0, self.cell_ids.size - 1)
-        hit = self.cell_ids[pos] == cid
-        out[..., pos[hit]] = data[..., hit]
-        return out
+        return take_by_cell(res.cell_data, res.cell_ids, self.cell_ids)
 
     def __call__(self, values) -> tuple[np.ndarray, np.ndarray]:
         v = np.asarray(values, dtype=float)
