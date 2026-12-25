@@ -1,0 +1,104 @@
+{
+  "question": "what happens where a European projected grid stops?",
+  "depth": 8,
+  "note": "LAEA is equal-area globally, so EPSG:3035 does not lose area outside Europe; its limits are specification and shape, not area",
+  "antimeridian": {
+    "healpix": {
+      "cells": 362,
+      "cells_east_of_170E": 174,
+      "cells_west_of_170W": 188,
+      "spans_the_line": true,
+      "distinct_cell_areas": 1,
+      "comment": "one contiguous set of integers; the line is not a boundary in the index"
+    },
+    "projected_bbox": {
+      "built": false,
+      "error": "ValueError: bbox must be (lon_min, lat_min, lon_max, lat_max) with min < max"
+    }
+  },
+  "utm_zone_boundary": {
+    "single_zone_stretched": {
+      "+-3deg": {
+        "crs": "EPSG:32632",
+        "squares": 342,
+        "min_km2": 624.8056,
+        "max_km2": 625.4971,
+        "max_over_min": 1.001107,
+        "worst_area_error_pct": 0.0795
+      },
+      "+-6deg": {
+        "crs": "EPSG:32632",
+        "squares": 720,
+        "min_km2": 622.5653,
+        "max_km2": 625.4971,
+        "max_over_min": 1.004709,
+        "worst_area_error_pct": 0.3895
+      },
+      "+-9deg": {
+        "crs": "EPSG:32632",
+        "squares": 1080,
+        "min_km2": 618.7984,
+        "max_km2": 625.4971,
+        "max_over_min": 1.010825,
+        "worst_area_error_pct": 0.9923
+      }
+    },
+    "two_zones_do_not_tile": {
+      "zone_west": "EPSG:32632",
+      "zone_east": "EPSG:32633",
+      "squares_compared": 209,
+      "median_offset_m": 10176.7,
+      "max_offset_m": 16572.1,
+      "squares_aligned_within_1m": 0,
+      "comment": "a ground location has two different cell indices, and the two grids' squares do not coincide, so nothing joins across the seam"
+    }
+  },
+  "with_latitude": {
+    "0N": {
+      "lonlat_cell_km2": 85.4796,
+      "healpix_cell_km2": 648.582,
+      "lonlat_fraction_of_equator": 1.0
+    },
+    "45N": {
+      "lonlat_cell_km2": 60.8062,
+      "healpix_cell_km2": 648.582,
+      "lonlat_fraction_of_equator": 0.7114
+    },
+    "60N": {
+      "lonlat_cell_km2": 43.1182,
+      "healpix_cell_km2": 648.582,
+      "lonlat_fraction_of_equator": 0.5044
+    },
+    "85N": {
+      "lonlat_cell_km2": 7.4873,
+      "healpix_cell_km2": 648.582,
+      "lonlat_fraction_of_equator": 0.0876
+    }
+  },
+  "same_everywhere": {
+    "depth": 8,
+    "cell_area_km2": 648.581978,
+    "cells": {
+      "equator_atlantic": 304742,
+      "high_north": 130486,
+      "antimeridian": 431445
+    },
+    "parent_is_a_bit_shift": {
+      "equator_atlantic": {
+        "cell": 304742,
+        "parent": 76185,
+        "parent_area_km2": 2594.32791
+      },
+      "high_north": {
+        "cell": 130486,
+        "parent": 32621,
+        "parent_area_km2": 2594.32791
+      },
+      "antimeridian": {
+        "cell": 431445,
+        "parent": 107861,
+        "parent_area_km2": 2594.32791
+      }
+    }
+  }
+}

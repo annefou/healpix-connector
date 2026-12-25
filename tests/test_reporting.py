@@ -173,3 +173,17 @@ def test_the_same_store_serves_two_different_projected_grids():
         assert answered.any()
         assert np.allclose(mean[answered], 12.25)
         assert np.allclose(coverage[answered], 1.0)
+
+
+def test_a_box_crossing_the_antimeridian_cannot_be_expressed_as_a_bbox():
+    """Why a projected grid cannot answer a query across 180 degrees.
+
+    (179, -1, -179, 1) is two degrees wide on the globe but inverted as bounds.
+    Accepting it would silently build a grid over the 358 degrees not asked for.
+    See examples/seamlessness.py, where HEALPix answers the same query as one set
+    of cells.
+    """
+    with pytest.raises(ValueError, match="min < max"):
+        ReportingGrid.from_bounds("EPSG:3857", 25_000.0, (179.0, -1.0, -179.0, 1.0))
+    with pytest.raises(ValueError, match="min < max"):
+        ReportingGrid.eea(10_000.0, (-5.0, 52.0, -5.0, 48.0))
