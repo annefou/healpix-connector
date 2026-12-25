@@ -88,15 +88,36 @@ class ReportingGrid:
             densify: int = 50) -> "ReportingGrid":
         """The EEA reference grid squares covering a lon/lat ``bbox``.
 
-        ``bbox`` is (lon_min, lat_min, lon_max, lat_max). The projected bounds
-        are taken from a densified outline of the box, not just its corners,
-        because a lon/lat box does not map to a rectangle in EPSG:3035, and are
-        then snapped outwards onto the grid's own alignment.
+        Only the three published EEA resolutions are accepted, because a square
+        that is not on that ladder has no EEA cell code and reporting against it
+        would be a different grid wearing the same name.
         """
         if resolution_m not in EEA_RESOLUTIONS_M:
             raise ValueError(
                 f"EEA reference grid resolutions are {EEA_RESOLUTIONS_M}, got {resolution_m}"
             )
+        return cls.from_bounds(EEA_CRS, resolution_m, bbox, densify=densify)
+
+    @classmethod
+    def from_bounds(cls, crs: str, resolution_m: float,
+                    bbox: tuple[float, float, float, float],
+                    densify: int = 50) -> "ReportingGrid":
+        """Square grid in ``crs`` covering a lon/lat ``bbox``, aligned to the CRS origin.
+
+        ``bbox`` is (lon_min, lat_min, lon_max, lat_max). The projected bounds are
+        taken from a densified outline of the box, not just its corners, because a
+        lon/lat box does not map to a rectangle in a projected CRS; they are then
+        snapped outwards onto whole multiples of ``resolution_m``, which is the
+        alignment the EEA reference grid uses and the one that makes a square's
+        corner reconstructible from its index alone.
+
+        ``crs`` should be equal-area or very nearly so over the box: the operator
+        samples each square on a uniform lattice in projected coordinates and
+        averages, which estimates the area-weighted mean only if equal projected
+        area means equal true area. That holds for ETRS89-LAEA by construction and
+        for UTM to within its ~0.04% scale distortion inside a zone; it does not
+        hold for Web Mercator, where it would weight high latitudes wrongly.
+        """
         lon_min, lat_min, lon_max, lat_max = (float(v) for v in bbox)
         if not (lon_min < lon_max and lat_min < lat_max):
             raise ValueError("bbox must be (lon_min, lat_min, lon_max, lat_max) with min < max")
@@ -106,14 +127,16 @@ class ReportingGrid:
                               lon_max - t * (lon_max - lon_min), np.full(t.size, lon_min)])
         lat = np.concatenate([np.full(t.size, lat_min), lat_min + t * (lat_max - lat_min),
                               np.full(t.size, lat_max), lat_max - t * (lat_max - lat_min)])
-        x, y = _to_projected(EEA_CRS, lon, lat)
+        x, y = _to_projected(crs, lon, lat)
         if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y))):
-            raise ValueError(f"bbox {bbox} does not project finitely into {EEA_CRS}")
+            raise ValueError(f"bbox {bbox} does not project finitely into {crs}")
 
         r = float(resolution_m)
+        if r <= 0:
+            raise ValueError(f"resolution must be > 0, got {resolution_m}")
         e0 = np.floor(x.min() / r) * r
         n0 = np.floor(y.min() / r) * r
-        return cls(crs=EEA_CRS, resolution_m=r, east_min=float(e0), north_min=float(n0),
+        return cls(crs=crs, resolution_m=r, east_min=float(e0), north_min=float(n0),
                    n_east=int(np.ceil(x.max() / r) - e0 / r),
                    n_north=int(np.ceil(y.max() / r) - n0 / r))
 
@@ -141,6 +164,19 @@ class ReportingGrid:
         row = np.floor((np.asarray(northing, dtype=np.float64) - self.north_min) / r).astype(np.int64)
         inside = (col >= 0) & (col < self.n_east) & (row >= 0) & (row < self.n_north)
         return np.where(inside, row * self.n_east + col, -1)
+
+
+def utm_crs_for(lon: float, lat: float) -> str:
+    """EPSG code of the UTM zone containing ``(lon, lat)``.
+
+    32600 + zone north of the equator, 32700 + zone south of it. Equal-area is
+    not exact in UTM, but its scale error inside a zone is about 0.04%, which is
+    far below the sampling error of any reporting aggregation.
+    """
+    if not -80.0 <= lat <= 84.0:
+        raise ValueError(f"UTM is defined for latitudes -80..84, got {lat}")
+    zone = int((((float(lon) + 180.0) % 360.0) // 6.0) + 1)
+    return f"EPSG:{(32600 if lat >= 0 else 32700) + zone}"
 
 
 @dataclass(frozen=True)

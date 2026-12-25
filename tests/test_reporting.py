@@ -7,6 +7,7 @@ from healpix_connector.reporting import (
     EEA_CRS,
     ReportingGrid,
     build_operator,
+    utm_crs_for,
     _to_projected,
 )
 
@@ -112,3 +113,63 @@ def test_apply_rejects_a_stack_of_fields():
     cells = np.unique(op.sample_cells)
     with pytest.raises(ValueError, match="one value per cell"):
         op.apply(np.ones((3, cells.size)), cells)
+
+
+# ------------------------------------------------- grids other than the EEA one
+
+
+def test_utm_zone_of_known_places():
+    assert utm_crs_for(-8.0, 50.0) == "EPSG:32629"   # Celtic Sea
+    assert utm_crs_for(-3.0, 37.0) == "EPSG:32630"   # Sierra Nevada
+    assert utm_crs_for(10.0, 52.0) == "EPSG:32632"   # the EPSG:3035 false origin
+    assert utm_crs_for(151.2, -33.9) == "EPSG:32756"  # south of the equator
+
+
+def test_utm_is_refused_outside_its_latitude_range():
+    with pytest.raises(ValueError, match="-80..84"):
+        utm_crs_for(0.0, 85.0)
+
+
+def test_from_bounds_builds_a_utm_grid_aligned_to_the_crs_origin():
+    crs = utm_crs_for(-8.0, 50.0)
+    g = ReportingGrid.from_bounds(crs, 1000.0, (-9.0, 49.0, -7.0, 50.5))
+    assert g.crs == crs
+    assert g.resolution_m == 1000.0
+    assert g.east_min % 1000.0 == 0.0 and g.north_min % 1000.0 == 0.0
+    assert g.n_squares == g.n_east * g.n_north > 0
+    e, n = g.square_centres()
+    assert np.array_equal(g.index_of_projected(e, n), np.arange(g.n_squares))
+
+
+def test_eea_delegates_to_from_bounds_and_still_checks_its_ladder():
+    direct = ReportingGrid.from_bounds(EEA_CRS, 10_000.0, IBERIA)
+    assert ReportingGrid.eea(10_000.0, IBERIA) == direct
+    with pytest.raises(ValueError, match="EEA reference grid resolutions"):
+        ReportingGrid.eea(2_000.0, IBERIA)
+    # but an arbitrary resolution is fine on a plain projected grid
+    assert ReportingGrid.from_bounds(EEA_CRS, 2_000.0, IBERIA).resolution_m == 2_000.0
+
+
+def test_a_non_positive_resolution_is_refused():
+    with pytest.raises(ValueError, match="resolution must be > 0"):
+        ReportingGrid.from_bounds(EEA_CRS, 0.0, IBERIA)
+
+
+def test_the_same_store_serves_two_different_projected_grids():
+    """One operator per grid, one store: the point of deriving rather than storing."""
+    bbox = (-4.0, 40.0, -3.0, 41.0)
+    eea = ReportingGrid.eea(10_000.0, bbox)
+    utm = ReportingGrid.from_bounds(utm_crs_for(-3.5, 40.5), 10_000.0, bbox)
+    assert eea.crs != utm.crs
+
+    op_eea = build_operator(eea, depth=10, samples_per_axis=6)
+    op_utm = build_operator(utm, depth=10, samples_per_axis=6)
+    cells = np.union1d(op_eea.sample_cells, op_utm.sample_cells)
+    constant = np.full(cells.size, 12.25)
+
+    for op in (op_eea, op_utm):
+        mean, coverage = op.apply(constant, cells)
+        answered = np.isfinite(mean)
+        assert answered.any()
+        assert np.allclose(mean[answered], 12.25)
+        assert np.allclose(coverage[answered], 1.0)

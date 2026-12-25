@@ -107,10 +107,16 @@ def to_dataset(stats: CellStats, n: int):
     return ds
 
 
-def convert(n: int, bbox: tuple[float, float, float, float], depth: int, pad_deg: float = 1.0):
-    """Read bio``n`` over ``bbox`` (+pad) and bin it to HEALPix ``depth``."""
+def convert(n: int, bbox: tuple[float, float, float, float], depth: int, pad_deg: float = 1.0,
+            oversample: int = 1):
+    """Read bio``n`` over ``bbox`` (+pad) and bin it to HEALPix ``depth``.
+
+    ``oversample`` is passed to :func:`~healpix_connector.binning.bin_to_cells`;
+    depths finer than about 9 need it for this ~1 km source, and the error the
+    binner raises names the factor required.
+    """
     win = read_window(url(n), bbox, pad_deg=pad_deg)
-    stats = bin_to_cells(win.values, win.lon, win.lat, depth, win.res_deg)
+    stats = bin_to_cells(win.values, win.lon, win.lat, depth, win.res_deg, oversample=oversample)
     return to_dataset(stats, n), win
 
 

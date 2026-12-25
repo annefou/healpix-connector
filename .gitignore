@@ -6,3 +6,4 @@ build/
 data/
 data/climatedt/
 dist/
+examples/results/*_store/
