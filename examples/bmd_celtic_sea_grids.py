@@ -51,7 +51,7 @@ from healpix_connector.sources.geotiff import read_window
 # The Celtic Sea, as BMD's map frames it: Cornwall and Brittany to southern Ireland.
 BBOX = (-11.0, 48.0, -5.0, 52.0)
 BIO = 5  # Max. Temperature of the Warmest Month, the variable their map shows
-DEPTH = 12
+DEPTH = 13  # 796 m: the depth at which no 1 km square exceeds 0.5 degC (see --depths)
 SAMPLES = 10
 OUT = Path(__file__).parent / "results"
 TIFF_DIR = OUT / "celtic_sea_grids"
