@@ -190,3 +190,14 @@ def test_an_unweighted_roll_up_is_not_the_same_answer():
     unweighted = np.abs(naive - direct.mean).max()
     assert exact < 1e-9                  # floating point only
     assert unweighted > 1e4 * exact      # the weights are what make it exact
+
+
+def test_needed_oversample_is_the_smallest_the_guard_accepts():
+    from healpix_connector.binning import check_binning_valid, needed_oversample
+
+    for depth, res, lat in ((12, 1 / 120, 50.0), (11, 0.05, 55.0), (9, 0.05, 70.0)):
+        s = needed_oversample(depth, res, lat)
+        check_binning_valid(depth, res, lat, s)           # must not raise
+        if s > 1:
+            with pytest.raises(ValueError, match="source samples wide"):
+                check_binning_valid(depth, res, lat, s - 1)

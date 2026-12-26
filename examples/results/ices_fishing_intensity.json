@@ -1,0 +1,128 @@
+{
+  "source": {
+    "service": "https://ows.emodnet-humanactivities.eu/wfs",
+    "layer_gear": "bottom otter trawls",
+    "year": "2025",
+    "averaging_window": "2021-2024",
+    "licence": "CC-BY 4.0, no limitations on public access",
+    "attribution": "This data was downloaded from the EMODnet Portal (https://emodnet.ec.europa.eu/en/). The data originator is Cogea Srl. The fishing intensity layers are produced yearly by ICES from VMS and logbook data. Licensed CC-BY 4.0."
+  },
+  "c_squares": {
+    "count": 34038,
+    "lat_min": 43.975,
+    "lat_max": 75.925,
+    "area_km2_min": 7.579,
+    "area_km2_max": 22.289,
+    "area_ratio": 2.941
+  },
+  "ecoregions": [
+    {
+      "ecoregion": "Baltic Sea",
+      "c_squares": 600,
+      "mean_box_km2": 17.944,
+      "published_mean_mw_hours_per_square": 1.441,
+      "area_correct_mean_mw_hours_per_km2": 0.080155,
+      "share_of_most_intense_published": 0.0558,
+      "share_of_most_intense_corrected": 0.0658,
+      "understated_by_pct": 17.92
+    },
+    {
+      "ecoregion": "Barents Sea",
+      "c_squares": 763,
+      "mean_box_km2": 11.575,
+      "published_mean_mw_hours_per_square": 7.2475,
+      "area_correct_mean_mw_hours_per_km2": 0.633438,
+      "share_of_most_intense_published": 0.2808,
+      "share_of_most_intense_corrected": 0.5202,
+      "understated_by_pct": 85.28
+    },
+    {
+      "ecoregion": "Bay of Biscay and the Iberian Coast",
+      "c_squares": 3727,
+      "mean_box_km2": 21.405,
+      "published_mean_mw_hours_per_square": 25.8129,
+      "area_correct_mean_mw_hours_per_km2": 1.217639,
+      "share_of_most_intense_published": 1.0,
+      "share_of_most_intense_corrected": 1.0,
+      "understated_by_pct": 0.0
+    },
+    {
+      "ecoregion": "Faroes",
+      "c_squares": 148,
+      "mean_box_km2": 14.709,
+      "published_mean_mw_hours_per_square": 0.3837,
+      "area_correct_mean_mw_hours_per_km2": 0.026097,
+      "share_of_most_intense_published": 0.0149,
+      "share_of_most_intense_corrected": 0.0214,
+      "understated_by_pct": 44.18
+    },
+    {
+      "ecoregion": "Greater North Sea",
+      "c_squares": 27826,
+      "mean_box_km2": 17.285,
+      "published_mean_mw_hours_per_square": 13.9751,
+      "area_correct_mean_mw_hours_per_km2": 0.825809,
+      "share_of_most_intense_published": 0.5414,
+      "share_of_most_intense_corrected": 0.6782,
+      "understated_by_pct": 25.27
+    },
+    {
+      "ecoregion": "Norwegian Sea",
+      "c_squares": 974,
+      "mean_box_km2": 13.118,
+      "published_mean_mw_hours_per_square": 4.2389,
+      "area_correct_mean_mw_hours_per_km2": 0.310805,
+      "share_of_most_intense_published": 0.1642,
+      "share_of_most_intense_corrected": 0.2553,
+      "understated_by_pct": 55.44
+    }
+  ],
+  "ranking_published": [
+    "Bay of Biscay and the Iberian Coast",
+    "Greater North Sea",
+    "Barents Sea",
+    "Norwegian Sea",
+    "Baltic Sea",
+    "Faroes"
+  ],
+  "ranking_area_correct": [
+    "Bay of Biscay and the Iberian Coast",
+    "Greater North Sea",
+    "Barents Sea",
+    "Norwegian Sea",
+    "Baltic Sea",
+    "Faroes"
+  ],
+  "ecoregions_that_move": [],
+  "rectangle_delivery": {
+    "depth": 11,
+    "cells": 68586,
+    "cell_area_km2": 10.134,
+    "rectangles": 314,
+    "median_coverage": 0.1822,
+    "density_min": 0.001489,
+    "density_max": 3.996809
+  },
+  "gear_composition": {
+    "depth": 11,
+    "cells": 19749,
+    "gears": [
+      "bottom otter trawls",
+      "beam trawls",
+      "static gears"
+    ],
+    "mean_area_share": {
+      "bottom otter trawls": 0.7661,
+      "beam trawls": 0.1302,
+      "static gears": 0.1037
+    },
+    "cells_where_each_gear_dominates": {
+      "bottom otter trawls": 15170,
+      "beam trawls": 2386,
+      "static gears": 2193
+    },
+    "mixed_cells": 3155,
+    "single_gear_cells": 16594,
+    "median_dominant_fraction": 1.0
+  }
+}

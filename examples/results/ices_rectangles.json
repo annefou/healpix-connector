@@ -1,0 +1,42 @@
+{
+  "grid": {
+    "rows": 98,
+    "columns": 114,
+    "south_origin": 36.0,
+    "row_height": 0.5,
+    "west_origin": -44.0,
+    "column_width": 1.0,
+    "letters": "ABCDEFGHJKLM",
+    "letter_i_skipped": true
+  },
+  "area_km2": {
+    "at_36N": 4986.593,
+    "at_84_5N": 570.7,
+    "ratio": 8.7377,
+    "cv_pct": 44.052
+  },
+  "density_bias": {
+    "unweighted_mean_density": 1.0,
+    "per_rectangle_ratio_min": 0.1925,
+    "per_rectangle_ratio_max": 1.6821,
+    "worst_overstatement_pct": 68.21,
+    "worst_understatement_pct": 80.75
+  },
+  "served_from_healpix": {
+    "depth": 9,
+    "cells": 1480,
+    "cell_area_km2": 162.145,
+    "rectangles_touched": 65,
+    "rectangles_fully_inside": 48,
+    "mean_abs_error": 0.030154,
+    "max_abs_error": 0.068626
+  },
+  "validation": {
+    "rectangles_checked": 6000,
+    "bounds_mismatched": 0,
+    "name_round_trip_failed": 0,
+    "area_mismatched": 0,
+    "worst_area_difference_km2": 0.498,
+    "note": "ICES publishes integers, so a difference under 0.5 km2 is rounding"
+  }
+}

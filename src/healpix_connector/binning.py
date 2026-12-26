@@ -19,13 +19,20 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from healpix_connector.conventions import ELLIPSOID, cell_size_m
+from healpix_connector.conventions import (
+    _AUTHALIC_RADIUS_M as AUTHALIC_RADIUS_M,
+    ELLIPSOID,
+    cell_area_m2,
+    cell_size_m,
+)
 
 # A cell must be at least this many source pixels wide for centre-binning.
 MIN_CELL_TO_PIXEL_RATIO = 10.0
 
-# Mean Earth radius (m) used for pixel areas; relative weights only.
-_R = 6_371_007.2
+# The authalic radius, from conventions so there is one copy. Pixel areas here
+# are relative weights, but the cell area below is a true area, and the two must
+# rest on the same figure.
+_R = AUTHALIC_RADIUS_M
 
 
 @dataclass(frozen=True)
@@ -65,6 +72,18 @@ def check_binning_valid(depth: int, res_deg: float, lat: float = 0.0, oversample
             f"Pass oversample={needed} to sample each pixel on a lattice, or use an "
             "exact overlap-conservative remap."
         )
+
+
+def needed_oversample(depth: int, res_deg: float, lat: float = 0.0) -> int:
+    """The smallest ``oversample`` that :func:`check_binning_valid` will accept.
+
+    Ask for it rather than guessing: the guard refuses a depth whose cells are
+    under ten source samples wide, and a caller that hard-codes a factor will
+    either waste work or trip the guard when the resolution or the latitude
+    changes.
+    """
+    ratio = cell_size_m(depth) / pixel_size_m(res_deg, lat)
+    return max(1, math.ceil(MIN_CELL_TO_PIXEL_RATIO / ratio))
 
 
 def _samples(values, lon, lat, res_deg, oversample, keep):
@@ -138,7 +157,7 @@ def bin_to_cells(
     vmax = np.full(ids.size, -np.inf)
     np.minimum.at(vmin, inv, v)
     np.maximum.at(vmax, inv, v)
-    cell_area = 4.0 * np.pi * _R**2 / (12.0 * 4.0**depth)
+    cell_area = cell_area_m2(depth)
 
     return CellStats(
         depth=depth,
@@ -323,7 +342,7 @@ def bin_categories_to_cells(
     class_of_pair = (pairs % classes.size).astype(np.int64)
 
     cell_area_sum = np.bincount(cell_inv, weights=area, minlength=ids.size)
-    cell_area = 4.0 * np.pi * _R**2 / (12.0 * 4.0**depth)
+    cell_area = cell_area_m2(depth)
 
     return CategoryStats(
         depth=int(depth),
