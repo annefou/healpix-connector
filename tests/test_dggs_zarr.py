@@ -10,6 +10,7 @@ import json
 import numpy as np
 import pytest
 
+from healpix_connector import dggs_zarr
 from healpix_connector.dggs_zarr import (
     CF_CONVENTIONS,
     DGGS_CONVENTION,
@@ -124,3 +125,73 @@ def test_dggs_attrs_and_the_written_group_agree():
     a = dggs_attrs(DEPTH)
     assert a["Conventions"] == CF_CONVENTIONS
     assert a["dggs"]["ellipsoid"]["name"] == "WGS84"
+
+
+# ------------------------------------------------------------ raster:bands
+
+
+def _dataset():
+    from healpix_connector.binning import bin_to_cells
+    from healpix_connector.sources import chelsa
+
+    lon = np.arange(-3.9958, -3.0, 1 / 120)
+    lat = np.arange(40.9958, 40.0, -1 / 120)
+    values = np.full((lat.size, lon.size), 14.5)
+    return chelsa.to_dataset(bin_to_cells(values, lon, lat, 8, 1 / 120), 1)
+
+
+def test_every_data_variable_becomes_a_band():
+    ds = _dataset()
+    bands = dggs_zarr.raster_bands(ds)
+    expected = [v for v in ds.data_vars if v not in ("crs", "time_bnds")]
+    assert [b["name"] for b in bands] == [str(v) for v in expected]
+
+
+def test_the_grid_mapping_is_not_a_band():
+    ds = _dataset()
+    names = [b["name"] for b in dggs_zarr.raster_bands(ds)]
+    assert "crs" not in names
+
+
+def test_the_band_unit_is_the_variables_cf_unit():
+    """The catalogue must not disagree with the store it describes."""
+    ds = _dataset()
+    for band in dggs_zarr.raster_bands(ds):
+        assert band["unit"] == ds[band["name"]].attrs["units"]
+
+
+def test_the_band_field_is_unit_not_units():
+    """CF spells it ``units`` on the variable, the raster extension ``unit``."""
+    ds = _dataset()
+    for band in dggs_zarr.raster_bands(ds):
+        assert "units" not in band
+        assert "unit" in band
+
+
+def test_float_bands_declare_nan_as_nodata_and_integer_bands_do_not():
+    ds = _dataset()
+    for band in dggs_zarr.raster_bands(ds):
+        if ds[band["name"]].dtype.kind == "f":
+            assert band["nodata"] == "nan"
+        else:
+            assert "nodata" not in band
+
+
+def test_scale_and_offset_are_left_out():
+    """The values are physical already; the extension defaults them to 1 and 0."""
+    ds = _dataset()
+    for band in dggs_zarr.raster_bands(ds):
+        assert "scale" not in band
+        assert "offset" not in band
+
+
+def test_the_stac_item_declares_the_raster_extension_and_its_bands():
+    from healpix_connector.sources import chelsa
+
+    ds = _dataset()
+    item = chelsa.stac_item(ds, "x.zarr", (-4.0, 40.0, -3.0, 41.0))
+    assert dggs_zarr.RASTER_EXTENSION in item["stac_extensions"]
+    bands = item["assets"]["data"]["raster:bands"]
+    assert bands == dggs_zarr.raster_bands(ds)
+    # the point of the exercise: a unit is discoverable without opening the store
+    assert all("unit" in b for b in bands)
