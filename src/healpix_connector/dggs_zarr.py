@@ -17,6 +17,13 @@ convention and is not what this module emits.
 
 from __future__ import annotations
 
+from healpix_connector.conventions import (
+    ELLIPSOID,
+    INDEXING_SCHEME,
+    INVERSE_FLATTENING,
+    SEMI_MAJOR_AXIS_M,
+)
+
 DGGS_CONVENTION = {
     "uuid": "7b255807-140c-42ca-97f6-7a1cfecdbc38",
     "name": "dggs",
@@ -32,7 +39,13 @@ CF_CONVENTIONS = "CF-1.13"
 
 # healpix-convert normalises the ellipsoid name to upper case; the dggs v1 schema
 # only types it as a string, so the case comes from the converter, not the spec.
-WGS84 = {"name": "WGS84", "semi_major_axis": 6378137.0, "inverse_flattening": 298.257223563}
+# Built from conventions, so the metadata we publish and the figures we compute
+# are the same ellipsoid by construction.
+WGS84 = {
+    "name": ELLIPSOID,
+    "semi_major_axis": SEMI_MAJOR_AXIS_M,
+    "inverse_flattening": INVERSE_FLATTENING,
+}
 
 
 def dggs_attrs(depth: int) -> dict:

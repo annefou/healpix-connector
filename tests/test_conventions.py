@@ -37,10 +37,17 @@ def test_healpix_geo_is_used_on_wgs84_nested():
 
 
 def test_every_cell_at_a_depth_has_the_same_area_and_they_tile_the_ellipsoid():
-    """12 * 4**depth cells partition the ellipsoid: that is the equal-area claim."""
-    total = 4 * math.pi * 6_371_007.181 ** 2
+    """12 * 4**depth cells partition the ellipsoid: that is the equal-area claim.
+
+    Checked against WGS84's *published* surface area rather than against our own
+    radius, so the assertion rests on an outside authority. An earlier version
+    compared with ``4 pi r**2`` for a rounded 6371007.181 m, which only restated
+    the constant it was meant to check.
+    """
+    published_wgs84_surface_m2 = 5.100656217e14
     for depth in range(0, 15):
-        assert cell_area_m2(depth) * 12 * 4 ** depth == pytest.approx(total, rel=1e-12)
+        total = cell_area_m2(depth) * 12 * 4 ** depth
+        assert total == pytest.approx(published_wgs84_surface_m2, rel=1e-9)
 
 
 def test_a_cell_is_a_quarter_of_its_parent():
