@@ -26,9 +26,9 @@
     "depth": 9,
     "cells": 1480,
     "cell_area_km2": 162.145,
-    "rectangles_touched": 65,
-    "rectangles_fully_inside": 48,
-    "mean_abs_error": 0.030154,
+    "rectangles_touched": 90,
+    "rectangles_fully_inside": 64,
+    "mean_abs_error": 0.029947,
     "max_abs_error": 0.068626
   },
   "validation": {

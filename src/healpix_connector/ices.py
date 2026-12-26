@@ -170,6 +170,10 @@ def cells_to_rectangles(cell_ids: np.ndarray, depth: int) -> np.ndarray:
     cell_ids = np.asarray(cell_ids, dtype="uint64")
     lon, lat = nested.healpix_to_lonlat(cell_ids, np.uint8(depth), ellipsoid=ELLIPSOID)
     lon = np.asarray(lon, dtype=float)
+    # healpix-geo returns longitude in [0, 360); the ICES grid is specified in
+    # [-180, 180) and spans 44W to 69E, so without this every cell west of
+    # Greenwich -- a third of the grid -- falls outside it and gets "".
+    lon = np.where(lon > 180.0, lon - 360.0, lon)
     lat = np.asarray(lat, dtype=float)
     out = np.empty(cell_ids.size, dtype="<U4")
     for i in range(cell_ids.size):
