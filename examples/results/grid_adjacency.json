@@ -1,0 +1,122 @@
+{
+  "healpix_depth": 10,
+  "h3_resolution": 6,
+  "lonlat_step_deg": 0.057258,
+  "cell_area_km2": {
+    "healpix": 40.5364,
+    "h3": 36.1291,
+    "lonlat_equatorial": 40.5364
+  },
+  "by_latitude": {
+    "0": {
+      "healpix": {
+        "median": 1.0,
+        "max": 1.0
+      },
+      "h3": {
+        "median": 1.0427,
+        "max": 1.1775
+      },
+      "lonlat": 1.0
+    },
+    "15": {
+      "healpix": {
+        "median": 1.0,
+        "max": 1.0
+      },
+      "h3": {
+        "median": 1.0484,
+        "max": 1.1654
+      },
+      "lonlat": 1.0353
+    },
+    "30": {
+      "healpix": {
+        "median": 1.0,
+        "max": 1.0
+      },
+      "h3": {
+        "median": 1.0395,
+        "max": 1.1498
+      },
+      "lonlat": 1.1547
+    },
+    "41": {
+      "healpix": {
+        "median": 1.0003,
+        "max": 1.0003
+      },
+      "h3": {
+        "median": 1.0421,
+        "max": 1.1823
+      },
+      "lonlat": 1.325
+    },
+    "45": {
+      "healpix": {
+        "median": 1.3436,
+        "max": 1.6685
+      },
+      "h3": {
+        "median": 1.0434,
+        "max": 1.159
+      },
+      "lonlat": 1.4142
+    },
+    "55": {
+      "healpix": {
+        "median": 1.379,
+        "max": 1.7402
+      },
+      "h3": {
+        "median": 1.0578,
+        "max": 1.1622
+      },
+      "lonlat": 1.7434
+    },
+    "60": {
+      "healpix": {
+        "median": 1.3957,
+        "max": 1.7707
+      },
+      "h3": {
+        "median": 1.0452,
+        "max": 1.1654
+      },
+      "lonlat": 2.0
+    },
+    "70": {
+      "healpix": {
+        "median": 1.4195,
+        "max": 1.8185
+      },
+      "h3": {
+        "median": 1.0372,
+        "max": 1.1603
+      },
+      "lonlat": 2.9238
+    },
+    "75": {
+      "healpix": {
+        "median": 1.4272,
+        "max": 1.8352
+      },
+      "h3": {
+        "median": 1.0346,
+        "max": 1.1227
+      },
+      "lonlat": 3.8637
+    },
+    "85": {
+      "healpix": {
+        "median": 1.4418,
+        "max": 1.8475
+      },
+      "h3": {
+        "median": 1.0343,
+        "max": 1.0512
+      },
+      "lonlat": 11.4737
+    }
+  }
+}
