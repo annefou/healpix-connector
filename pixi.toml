@@ -44,11 +44,6 @@ zarr = ">=3"
 requests = ">=2.31"
 pandas = ">=2.1"
 
-[feature.gridcompare.dependencies]
-# Only for examples/grid_adjacency.py, which compares HEALPix adjacency against
-# H3 and lon/lat. Kept out of `test` so CI does not pull it.
-h3-py = ">=4"
-
 [feature.connectivity.dependencies]
 # Criterion 3 of doi:10.1016/j.envsoft.2021.105210: flows across the land-sea
 # interface. healpix-analyse.obstacles already implements it (open_fraction,
@@ -80,5 +75,4 @@ healpix-connector = { path = ".", editable = true }
 test = ["test", "convert", "biodiversity"]
 climatedt = ["convert", "climatedt", "test"]
 convert = ["convert"]
-gridcompare = ["gridcompare", "test", "convert", "biodiversity"]
 connectivity = { features = ["connectivity"], no-default-feature = true }
