@@ -1,0 +1,73 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:          # build only, to catch a broken site before it merges
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One deploy at a time, and let a newer commit win; never cancel a run that is
+  # already mid-deploy, because a half-published site is worse than a stale one.
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: prefix-dev/setup-pixi@v0.9.6
+        with:
+          pixi-version: v0.68.1
+          environments: docs
+          locked: true
+          cache: true
+
+      # The notebooks are committed with their outputs, and MyST renders those
+      # rather than re-running them. They reach OBIS and CHELSA, so executing
+      # here would make the site's build depend on two services being up, and
+      # would silently publish different numbers from the ones reviewed in the
+      # pull request. Regenerate them deliberately with
+      # `pixi run -e notebooks notebooks` instead.
+      - name: Check the notebooks carry their outputs
+        run: |
+          python - <<'PY'
+          import json, pathlib, sys
+          missing = []
+          for p in sorted(pathlib.Path("notebooks").glob("*.ipynb")):
+              nb = json.loads(p.read_text())
+              code = [c for c in nb["cells"] if c["cell_type"] == "code"]
+              if not any(c.get("outputs") for c in code):
+                  missing.append(p.name)
+          if missing:
+              sys.exit(f"no stored outputs, the site would render empty: {missing}")
+          print(f"{len(list(pathlib.Path('notebooks').glob('*.ipynb')))} notebooks carry outputs")
+          PY
+
+      - name: Build
+        env:
+          BASE_URL: /${{ github.event.repository.name }}
+        run: pixi run -e docs docs
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _build/html
+
+  deploy:
+    # Pull requests build but do not publish.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

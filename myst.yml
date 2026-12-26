@@ -1,0 +1,35 @@
+version: 1
+project:
+  id: healpix-connector-tutorials
+  title: healpix-connector
+  description: >-
+    Connect existing data repositories to the HEALPix discrete global grid, the
+    way the GRID4EARTH project uses it: NESTED ordering on the WGS84 ellipsoid.
+  github: https://github.com/annefou/healpix-connector
+  license: MIT
+  open_access: true
+  authors:
+    - name: Anne Fouilloux
+      orcid: 0000-0002-1784-2920
+      affiliations:
+        - LifeWatch ERIC
+  funding: >-
+    Developed by LifeWatch ERIC within GRID4EARTH, an ESA Digital Twin Earth
+    project.
+  exclude:
+    - .pixi/**
+    - examples/**
+    - tests/**
+  toc:
+    - file: README.md
+    - title: Tutorials
+      children:
+        - file: notebooks/01_getting_started.ipynb
+        - file: notebooks/02_equal_area.ipynb
+        - file: notebooks/03_changing_scale.ipynb
+        - file: notebooks/04_reporting_grids.ipynb
+site:
+  template: book-theme
+  options:
+    favicon: null
+    logo_text: healpix-connector
