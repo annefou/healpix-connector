@@ -1,6 +1,6 @@
 """Flows across the land-sea interface: the sea as a graph, and what that is good for.
 
-The third comparison criterion of Lewin et al. (2021), "Discrete Global Grid Systems
+The third comparison criterion of Bousquin (2021), "Discrete Global Grid Systems
 as scalable geospatial frameworks for characterizing coastal environments"
 (doi:10.1016/j.envsoft.2021.105210), is the ability to "connect flows across the
 land-sea interface". That criterion needs operations the other two do not: a cell has

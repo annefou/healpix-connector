@@ -10,11 +10,24 @@ indices. Those weight by the distance between cell centres, so what matters is
 whether that distance is the same in every direction. Where it is not, a model that
 assumes a uniform step carries a directional bias.
 
-It is the third comparison criterion of Lewin et al. (2021), "Discrete Global Grid
+It is the third comparison criterion of Bousquin (2021), "Discrete Global Grid
 Systems as scalable geospatial frameworks for characterizing coastal environments"
-(doi:10.1016/j.envsoft.2021.105210), which compared dggridR and H3 and found H3
-better at "identifying neighbors and moving between scales". HEALPix was not among
-the systems compared. This is the measurement that comparison is missing.
+(doi:10.1016/j.envsoft.2021.105210), which compared dggridR and H3 over Tampa Bay and
+found H3 better at "identifying neighbors and moving between scales". HEALPix was not
+among the systems compared. This is the measurement that comparison is missing.
+
+Bousquin also quantifies what H3's cheap index-based scaling costs, and it is not
+free: because aperture-7 hexagons are not congruent between scales, "14.375% of the
+area of a parent scale unit is non-congruent with units of a child", and truncating
+the index moved 5% of Tampa Bay's assignments relative to re-indexing the coordinates.
+dggridR's aperture-4 is worse, about 43% of child area outside the parent, which is
+why he rules index-based scaling out for it entirely. His remedy is to re-index from
+coordinates at each scale, which is the expensive path.
+
+HEALPix NESTED has no such cost: four children exactly partition their parent, so
+`parent = cell >> 2` is both the cheap path and the exact one -- see
+`hierarchy_exactness.py`, which measures the roll-up at about 300x cheaper than
+rebuilding and agreeing to 2.3e-13.
 
 Reported per cell as the spread, max/min over the cell's edge neighbours. 1.0 is
 isotropic. Cell areas are matched across the three grids so the comparison is fair.
