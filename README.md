@@ -58,6 +58,21 @@ each cell 649 km2, at every latitude
 taxonomy WoRMS, datasets 10, retrieved 2026-12-26
 ```
 
+## Tutorials
+
+`notebooks/` teaches the library, one short notebook at a time, each needing nothing but a
+network connection. Start with
+[`01_getting_started`](notebooks/01_getting_started.ipynb): depth and equal area, regions,
+connectors, and what a result obliges you to cite.
+
+```bash
+pixi run -e notebooks jupyter lab notebooks/01_getting_started.ipynb
+```
+
+Questions answered *with* the library, rather than demonstrations *of* it, live in their own
+repositories, one per study. See [`notebooks/README.md`](notebooks/README.md) for why the split
+is kept.
+
 ## Examples
 
 `examples/` holds nineteen worked demonstrations, each writing its result to
