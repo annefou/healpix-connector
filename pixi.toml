@@ -49,6 +49,9 @@ pandas = ">=2.1"
 # source of truth and the .ipynb is generated, so a diff shows the prose and the
 # code rather than cell ids and base64 output.
 jupytext = ">=1.16"
+# Coastlines. A map of occurrence records without a coastline is hard for a
+# biologist to place, and these tutorials are read by biologists first.
+cartopy = ">=0.23"
 nbformat = ">=5.9"
 nbclient = ">=0.9"
 nbconvert = ">=7"
@@ -58,7 +61,7 @@ matplotlib = ">=3.8"
 [feature.notebooks.tasks]
 # Regenerate every .ipynb from its .py and execute it, so a committed notebook
 # cannot show output the code no longer produces.
-notebooks = "jupytext --to ipynb --execute notebooks/*.py"
+notebooks = "jupytext --to ipynb --execute notebooks/0*.py"
 
 [feature.docs.dependencies]
 # Builds the tutorial site. mystmd renders the committed .ipynb directly, so the

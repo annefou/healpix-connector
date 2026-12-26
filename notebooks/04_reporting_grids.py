@@ -117,6 +117,74 @@ print(f"the store touches {len(per_rect)} ICES rectangles")
 print(f"for example: {', '.join(sorted(per_rect)[:8])}")
 
 # %% [markdown]
+# ### The same field, three ways
+#
+# One store underneath all three panels. Only the delivery geometry changes.
+
+# %%
+import sys
+
+import matplotlib.pyplot as plt
+from matplotlib.collections import PolyCollection
+
+sys.path.insert(0, ".")
+from tutorial_plots import PLATE, basemap, draw_cells, wrap180
+
+from healpix_connector.reporting import _to_lonlat
+
+EXTENT = [-11.3, -4.7, 47.7, 52.3]
+vmin, vmax = float(np.nanmin(store.mean)), float(np.nanmax(store.mean))
+
+fig, axes = plt.subplots(1, 3, figsize=(15, 5.5), subplot_kw={"projection": PLATE})
+
+# (a) the store itself
+basemap(ax=axes[0], extent=EXTENT, title=f"HEALPix depth {DEPTH}\n{store.cell_ids.size:,} cells")
+draw_cells(axes[0], store.cell_ids, DEPTH, values=store.mean,
+           cmap="RdYlBu_r", vmin=vmin, vmax=vmax)
+
+# (b) EEA 10 km squares, drawn as their real corners in lon/lat
+eea_grid, eea_values, _ = served["EEA 10 km"]
+east, north = eea_grid.square_centres()
+half = 10_000 / 2
+corners = []
+for de, dn in ((-half, -half), (half, -half), (half, half), (-half, half)):
+    lo, la = _to_lonlat(eea_grid.crs, east + de, north + dn)
+    corners.append(np.column_stack([wrap180(lo), np.asarray(la, float)]))
+squares = np.stack(corners, axis=1)                      # (n, 4, 2)
+keep = np.isfinite(eea_values)
+basemap(ax=axes[1], extent=EXTENT,
+        title=f"EEA reference grid, 10 km\n{int(keep.sum()):,} squares filled")
+pc = PolyCollection(list(squares[keep]), cmap="RdYlBu_r", transform=PLATE, zorder=2)
+pc.set_array(eea_values[keep]); pc.set_clim(vmin, vmax)
+axes[1].add_collection(pc)
+
+# (c) ICES rectangles: 1 degree by half a degree, so they are lon/lat boxes
+rect_mean: dict[str, list[float]] = {}
+for name, value in zip(rectangles, store.mean):
+    if name:
+        rect_mean.setdefault(str(name), []).append(float(value))
+boxes, vals = [], []
+for name, vs in rect_mean.items():
+    w, s_, e_, n_ = ices.rectangle_bounds(name)
+    boxes.append([(w, s_), (e_, s_), (e_, n_), (w, n_)])
+    vals.append(np.mean(vs))
+basemap(ax=axes[2], extent=EXTENT,
+        title=f"ICES statistical rectangles\n{len(boxes)} touched")
+rc = PolyCollection(boxes, cmap="RdYlBu_r", transform=PLATE, zorder=2,
+                    edgecolor="0.4", linewidth=0.4)
+rc.set_array(np.array(vals)); rc.set_clim(vmin, vmax)
+axes[2].add_collection(rc)
+
+fig.colorbar(rc, ax=axes, label="max temperature of the warmest month (degC)",
+             shrink=0.7, pad=0.02)
+plt.show()
+
+# %% [markdown]
+# Three reporting geometries, one store, and the numbers in each panel come
+# from the same cells. Note the ICES rectangles are visibly wider than they are
+# tall, and would keep shrinking in area if the map ran further north.
+
+# %% [markdown]
 # ## 4. How accurate is serving from the store?
 #
 # The honest comparison is against aggregating the **source pixels** straight
@@ -160,7 +228,7 @@ print(f"a fully covered 10 km square holds about {typical} source pixels\n")
 print(f"{'squares':>34} {'n':>7} {'mean':>9} {'max':>9}")
 print(f"{'with >= 100 source pixels':>34} {full.sum():>7,} "
       f"{np.nanmean(diff[full]):>9.4f} {np.nanmax(diff[full]):>9.4f}")
-print(f"{'with < 100 (coastal slivers)':>34} {sliver.sum():>7,} "
+print(f"{'with < 100 (edge slivers)':>34} {sliver.sum():>7,} "
       f"{np.nanmean(diff[sliver]):>9.4f} {np.nanmax(diff[sliver]):>9.4f}")
 
 worst = int(np.nanargmax(np.where(both, diff, np.nan)))
@@ -168,10 +236,12 @@ print(f"\nthe worst square holds {int(count[worst])} source pixels")
 
 # %% [markdown]
 # The error lives almost entirely in **squares the data barely covers**: the
-# worst one holds four source pixels where a full square holds about 180. On a
-# coastline that is every square straddling the shore, and it is a property of
-# reporting against a square grid, not of HEALPix -- a dedicated dataset built
-# for the EEA grid has the same thin squares, it just does not tell you.
+# worst one holds four source pixels where a full square holds about 180. These
+# are squares straddling the edge of the data, wherever that edge happens to
+# be, and the thin squares are a property of reporting against a square grid,
+# not of HEALPix -- a dedicated dataset built for the EEA grid has exactly the
+# same ones, it just does not tell you. The map below shows where they are
+# here, and it is not where you might guess.
 #
 # This one does. `apply` returns a **coverage** alongside the values: the
 # fraction of each square's sample points that found a cell with a finite value
@@ -185,6 +255,40 @@ for floor in (0.0, 0.5, 0.9, 0.99):
     d = np.abs(values - direct)[keep & both]
     print(f"coverage >= {floor:<5} {keep.sum():>6,} squares   "
           f"mean |diff| {np.nanmean(d):.4f}   max {np.nanmax(d):.4f} degC")
+
+# %%
+ax = basemap(extent=EXTENT, title="coverage per EEA 10 km square")
+thin = PolyCollection(list(squares[filled]), cmap="viridis", transform=PLATE, zorder=2)
+thin.set_array(coverage[filled])
+thin.set_clim(0, 1)
+ax.add_collection(thin)
+plt.colorbar(thin, ax=ax, label="fraction of the square the store covers", shrink=0.8)
+plt.show()
+
+# %%
+lon_c, lat_c = _to_lonlat(eea_grid.crs, *eea_grid.square_centres())
+lon_c = wrap180(lon_c)
+lat_c = np.asarray(lat_c, dtype=float)
+
+d_edge = np.minimum.reduce([lon_c - BBOX[0], BBOX[2] - lon_c,
+                            lat_c - BBOX[1], BBOX[3] - lat_c])
+partial = filled & (coverage < 0.9)
+interior = filled & (d_edge >= 0.15)
+print(f"squares below 0.9 coverage     : {int(partial.sum()):,}")
+print(f"  of those, on the window rim  : {int((partial & (d_edge < 0.1)).sum()):,}")
+print(f"interior squares               : {int(interior.sum()):,}, "
+      f"minimum coverage {coverage[interior].min():.3f}")
+
+# %% [markdown]
+# Not a coastline: **every** partial square is on the rim of the box we asked
+# for, and every interior square is covered exactly 1.000. The thin squares are
+# an artefact of where the request stopped, not of the land.
+#
+# That is worth knowing because it generalises. Ask for a country and the rim
+# follows its border; ask for a sea basin and it follows the coast; take a
+# satellite swath and it follows the swath. Wherever your data ends, the
+# reporting squares that straddle the end are the ones carrying the error, and
+# they are often exactly the squares an obligation asks about.
 
 # %% [markdown]
 # Demanding full coverage removes the tail outright. Reporting a value for a
