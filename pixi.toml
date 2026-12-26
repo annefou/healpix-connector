@@ -44,6 +44,22 @@ zarr = ">=3"
 requests = ">=2.31"
 pandas = ">=2.1"
 
+[feature.notebooks.dependencies]
+# The tutorials in notebooks/. jupytext is how they are authored: the .py is the
+# source of truth and the .ipynb is generated, so a diff shows the prose and the
+# code rather than cell ids and base64 output.
+jupytext = ">=1.16"
+nbformat = ">=5.9"
+nbclient = ">=0.9"
+nbconvert = ">=7"
+ipykernel = ">=6.29"
+matplotlib = ">=3.8"
+
+[feature.notebooks.tasks]
+# Regenerate every .ipynb from its .py and execute it, so a committed notebook
+# cannot show output the code no longer produces.
+notebooks = "jupytext --to ipynb --execute notebooks/*.py"
+
 [feature.connectivity.dependencies]
 # Criterion 3 of doi:10.1016/j.envsoft.2021.105210: flows across the land-sea
 # interface. healpix-analyse.obstacles already implements it (open_fraction,
@@ -73,6 +89,7 @@ healpix-connector = { path = ".", editable = true }
 
 [environments]
 test = ["test", "convert", "biodiversity"]
+notebooks = ["notebooks", "test", "convert", "biodiversity"]
 climatedt = ["convert", "climatedt", "test"]
 convert = ["convert"]
 connectivity = { features = ["connectivity"], no-default-feature = true }
