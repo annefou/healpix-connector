@@ -139,9 +139,9 @@ for phi in lats:
     print(f"{phi:>8.0f}N {box:>10,.0f} {cell:>10,.0f} {box / ref:>10.2f}x")
 
 # %%
-ax = basemap(extent=[-20, 22, 41, 76], figsize=(7.5, 8),
-             projection=equal_area(central_lon=0.0, central_lat=58.0),
-             title=f"equal in area at {LAT0:.0f}N: what happens further north")
+fig = plt.figure(figsize=(12, 6.5))
+ax = fig.add_subplot(1, 2, 1, projection=equal_area(central_lon=0.0, central_lat=58.0))
+basemap(ax=ax, extent=[-20, 22, 41, 76], title="drawn on an equal-area projection")
 
 draw_boxes(ax, west=np.full_like(lats, LON_BOX), south=lats, step_deg=side,
            edgecolor="tab:red", linewidth=1.6)
@@ -156,18 +156,49 @@ draw_cells(ax, cells, DEMO_DEPTH, edgecolor="tab:blue", linewidth=1.6)
 
 ax.plot([], [], color="tab:red", lw=1.6, label=f"lon/lat box, {side:.2f} deg square")
 ax.plot([], [], color="tab:blue", lw=1.6, label=f"HEALPix depth {DEMO_DEPTH}")
-ax.legend(loc="lower left")
+ax.legend(loc="lower left", fontsize=9)
+
+# The map alone is hard to read, because equal *area* in two different shapes
+# does not look equal: the eye compares width and height, not area. So the
+# claim goes in a second panel, where it cannot be misread.
+fine = np.arange(40.0, 75.0, 0.5)
+box_km2 = np.array([box_area_m2(LON_BOX, phi, LON_BOX + side, phi + side) / 1e6
+                    for phi in fine])
+
+ax2 = fig.add_subplot(1, 2, 2)
+ax2.plot(fine, box_km2, color="tab:red", lw=2,
+         label=f"lon/lat box, {side:.2f} deg square")
+ax2.axhline(cell_area_m2(DEMO_DEPTH) / 1e6, color="tab:blue", lw=2,
+            label=f"HEALPix depth {DEMO_DEPTH} (every cell)")
+ax2.scatter(lats, [box_area_m2(LON_BOX, p, LON_BOX + side, p + side) / 1e6
+                   for p in lats], color="tab:red", zorder=5, s=28)
+ax2.set_xlabel("latitude (deg N)")
+ax2.set_ylabel("area (km2)")
+ax2.set_title("the same two shapes, measured")
+ax2.set_ylim(0, None)
+ax2.grid(alpha=0.3)
+ax2.legend(fontsize=9)
+
+fig.suptitle(f"equal in area at {LAT0:.0f}N: what happens further north")
+fig.tight_layout()
 plt.show()
 
 # %% [markdown]
-# Both columns start the same size at the bottom of the map. Going north the
-# red boxes narrow steadily, because a degree of longitude is shorter nearer
-# the pole; by the top row the same box holds roughly half the area it held at
-# 44N. The blue cells only tilt. That tilt is the price of the grid, and the
-# constant area is what it buys.
+# The right panel is the one that carries the claim. The red curve falls
+# steadily, because a degree of longitude is shorter nearer the pole; the blue
+# line does not move, because every HEALPix cell at a depth has the same area
+# by construction. They cross at 44N, which is where the box was built to
+# match.
 #
-# This is why a count per red box is not a density and a count per blue cell
-# is.
+# The map is there for context, and it is worth saying why it is the weaker of
+# the two panels: the shapes have **equal area in different shapes**, and the
+# eye compares width and height rather than area, so a tilted cell does not
+# look equal to an upright box even when it is. Measured in the projection the
+# two agree to 0.03 percent at 44N and differ by 2.4 times at 72N. That is the
+# kind of claim a chart should make and a map should not.
+#
+# The tilt is the price of the grid. The flat blue line is what it buys, and it
+# is why a count per red box is not a density and a count per blue cell is.
 
 # %% [markdown]
 # ## Does it reorder the map?
