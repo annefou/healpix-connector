@@ -4,18 +4,101 @@ Connect existing data repositories to the [HEALPix](https://healpix.sourceforge.
 
 Every value it returns states its **support** (HEALPix depth), its **valid time** and its **uncertainty**, together with the identifiers needed to cite and reproduce it.
 
-> **Status: early development.** The CHELSA converter (`sources.chelsa`), the Climate DT sources (`sources.climatedt`, generation 1 hourly; `sources.climatedt_monthly`, generation 2 monthly means at depth 10, added 2026-10-23), the GBIF and OBIS connectors (`connectors.gbif`, `connectors.obis`) and sampling with support, valid time and uncertainty (`sample`) work; see `examples/`.
->
-> **First scientific tests, done.** [sdm-hotspot-spatial-effort](https://github.com/annefou/sdm-hotspot-spatial-effort) was rerun four times with only its covariates changed: as declared-support cell means instead of centre pixels (test 1), from ERA5 for the records' own period instead of a 1981-2010 climatology (test 3), and from a Climate DT projection, one decade against another (test 4). Its *Contradicted* verdict survives all of them; misidentification moves between 94.3 % and 96.7 %, against a 47.8-68.6 % reference range, and every effect measured is the size of the 0.57 pp gap between our baseline and the published number. See `examples/results/test1_verdict.json`, `test3_verdict.json` and `test4_verdict.json`.
->
-> **One finding worth its own line.** CHELSA's `bio4` is 100x the standard deviation, which neither its file specification nor the GeoTIFF's own GDAL tags say, and its `bio15` is a percentage documented as kg m-2. Both were checked against CHELSA's own monthly layers: `examples/verify_chelsa_scaling.py`.
+## What it does
 
-## What it will do
+- **Occurrence connectors.** Read records from GBIF, OBIS and any Darwin Core Archive for a
+  region (bounding box, polygon or HEALPix cells), and return each record with its cell, the
+  cells its positional uncertainty covers, the download DOI and the taxonomy used. Records are
+  read from the repository on request, never mirrored.
+  - GBIF states the taxonomy (`checklistKey`) on every query, because GBIF.org now defaults to
+    the Catalogue of Life while its API still defaults to the legacy backbone, and it retries
+    when GBIF rate-limits. OBIS uses WoRMS AphiaIDs, cursor paging, region counts before paging,
+    and passes the repository's own quality flags through rather than filtering on them; since
+    OBIS mints no DOI for a query, a result is pinned by its dataset ids and retrieval date.
+- **Environmental sources.** Any dataset published as Zarr following
+  [zarr-conventions/dggs](https://github.com/zarr-conventions/dggs) and described by a STAC item
+  can be used as a source. Converters: CHELSA climatologies (~1 km), EMODnet Human Activities,
+  GeoTIFF and any regular lon/lat grid. Climate DT (DestinE) is read through GRID4EARTH's own
+  [healpix-convert](https://github.com/GRID4EARTH/healpix-convert).
+- **Matching.** Attach environmental values to records at a declared depth, with the record's
+  date checked against the dataset's period, and uncertainty kept as separate components. Depth
+  differences are reconciled explicitly: a coarser source is *inherited*, a finer one
+  *aggregated*, and the result says which.
+- **Reporting grids.** Serve any projected grid from one HEALPix store rather than storing a
+  dataset once per grid it is asked for: the EEA reference grid (ETRS89-LAEA) at 1, 10 and
+  100 km, UTM, and ICES statistical rectangles. Agreement with aggregating the source directly
+  is 0.001 degC at 10 km, on 2,016 squares.
+- **Regions, classes and scale.** A region becomes a set of cells with its area bracketed rather
+  than guessed; a categorical layer reduces to the share of each cell's area per class, not a
+  majority vote, so minority habitats survive; and a store coarsens by the NESTED parent
+  relation, which is exact because four children partition their parent.
 
-- **Occurrence connectors.** Read records from GBIF, OBIS and the Living Atlases for a region (bounding box, polygon or HEALPix cells), and return each record with its cell, the cells its positional uncertainty covers, the download DOI and the taxonomy used. Records are read from the repository on request, never mirrored.
-  - GBIF and OBIS work today. GBIF: name matching, region search and existing downloads. It always states the taxonomy (`checklistKey`), because GBIF.org now defaults to the Catalogue of Life while its API still defaults to the legacy backbone, and it retries when GBIF rate-limits or errors. OBIS: WoRMS AphiaIDs, cursor paging, region counts before paging, and the repository's own quality flags passed through; since OBIS mints no DOI for a query, a result is pinned by its dataset ids and retrieval date.
-- **Environmental sources.** Any dataset published as Zarr following [zarr-conventions/dggs](https://github.com/zarr-conventions/dggs) and described by a STAC item can be used as a source. First converter: CHELSA climatologies (~1 km). Climate DT (DestinE) is read through GRID4EARTH's own [healpix-convert](https://github.com/GRID4EARTH/healpix-convert) converter, which defines the request, the conventions and the sphere-to-WGS84 resampling; we add only a month per request, monthly aggregation and the restriction to the cells asked for.
-- **Matching.** Attach environmental values to records at a declared depth, with the record's date checked against the dataset's period, and uncertainty kept as separate components (the source's own spread inside the cell, and the spread across the cells the record's positional uncertainty covers). Depth differences are reconciled explicitly: a coarser source is *inherited*, a finer one *aggregated*, and the result says which.
+## Quick start
+
+```python
+from healpix_connector import conventions
+from healpix_connector.connectors import obis
+from healpix_connector.region import Region
+
+DEPTH = 8  # 649 km2 cells, equal-area everywhere on WGS84
+
+name = obis.match_name("Delphinus delphis")
+res = obis.search(Region.from_bbox(-9.5, 42.0, -8.5, 43.0), aphia_id=name["aphia_id"])
+rows = obis.to_cells(res.records, DEPTH)
+
+print(f"{len(rows)} records on {len({r['cell'] for r in rows})} cells")
+print(f"each cell {conventions.cell_area_m2(DEPTH) / 1e6:,.0f} km2, at every latitude")
+print(f"taxonomy {name['backbone']}, datasets {len(res.provenance['datasets'])}, "
+      f"retrieved {res.provenance['retrieved_at'][:10]}")
+```
+
+```
+327 records on 16 cells
+each cell 649 km2, at every latitude
+taxonomy WoRMS, datasets 10, retrieved 2026-12-26
+```
+
+## Examples
+
+`examples/` holds nineteen worked demonstrations, each writing its result to
+`examples/results/*.json` so the numbers are re-runnable rather than quoted. Sixteen need
+nothing but a network connection:
+
+```bash
+pixi run -e test python examples/obis_region_records.py
+```
+
+| | |
+|---|---|
+| `eea_reporting_grid`, `bmd_celtic_sea_grids` | one store, many reporting grids |
+| `hierarchy_exactness` | exact roll-up by the parent relation, ~300x cheaper than rebuilding |
+| `grid_area_errors`, `grid_adjacency`, `seamlessness` | HEALPix against the alternatives |
+| `celtic_sea_cross_source` | occurrences and a climate predictor on one integer index |
+| `ices_rectangles`, `ices_fishing_intensity` | fisheries reporting units, and area bias in a published product |
+| `site_habitat_composition` | a protected site's habitat classes, with exact roll-up |
+| `coastal_connectivity` | open water, passages and basins across the land-sea interface |
+| `verify_chelsa_scaling` | checking a published dataset's undeclared scaling |
+
+### Results worth singling out
+
+**Rerunning a published study four times.**
+[sdm-hotspot-spatial-effort](https://github.com/annefou/sdm-hotspot-spatial-effort) was rerun with
+only its covariates changed: as declared-support cell means instead of centre pixels, from ERA5
+for the records' own period instead of a 1981-2010 climatology, and from a Climate DT projection,
+one decade against another. Its *Contradicted* verdict survives all of them; misidentification
+moves between 94.3 % and 96.7 %, against a 47.8-68.6 % reference range, and every effect measured
+is the size of the 0.57 percentage point gap between our baseline and the published number. See
+`examples/results/test1_verdict.json`, `test3_verdict.json` and `test4_verdict.json`.
+
+**An undeclared scaling in CHELSA.** `bio4` is 100x the standard deviation, which neither its file
+specification nor the GeoTIFF's own GDAL tags say, and `bio15` is a percentage documented as
+kg m-2. Both were checked against CHELSA's own monthly layers:
+`examples/verify_chelsa_scaling.py`.
+
+**A published product's area bias.** EMODnet publishes fishing intensity per 0.05 degree c-square,
+so reading it as a density understates the Barents Sea by 85 % relative to the Bay of Biscay.
+Correcting for area does not change the ranking of ICES ecoregions, but it does change how far
+apart they are: `examples/results/ices_fishing_intensity.json`.
 
 ## Design principles
 
@@ -34,26 +117,27 @@ pixi run -e test test
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22904850.svg)](https://doi.org/10.5281/zenodo.22904850)
 
-Cite the **version you used**. Every result carries it as `producer` (e.g. `"healpix-connector 0.2.0"`) in its provenance.
+Cite the **version you used**. Every result carries it as `producer` (e.g. `"healpix-connector 0.3.0"`) in its provenance.
 
-> Fouilloux, A., & LifeWatch ERIC (2026). *healpix-connector: connect existing data repositories to the HEALPix grid, with declared support, valid time and uncertainty* (Version 0.2.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.23603498
+> Fouilloux, A., & LifeWatch ERIC (2026). *healpix-connector: connect existing data repositories to the HEALPix grid, with declared support, valid time and uncertainty* (Version 0.3.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25657881
 
 ```bibtex
-@software{healpix_connector_0_2_0,
+@software{healpix_connector_0_3_0,
   author    = {Fouilloux, Anne and {LifeWatch ERIC}},
   title     = {healpix-connector: connect existing data repositories to the HEALPix grid,
                with declared support, valid time and uncertainty},
-  version   = {0.2.0},
+  version   = {0.3.0},
   year      = {2026},
   publisher = {Zenodo},
-  doi       = {10.5281/zenodo.23603498},
-  url       = {https://doi.org/10.5281/zenodo.23603498}
+  doi       = {10.5281/zenodo.25657881},
+  url       = {https://doi.org/10.5281/zenodo.25657881}
 }
 ```
 
 | Release | DOI |
 |---|---|
 | all versions (concept DOI, resolves to the latest) | [10.5281/zenodo.22904850](https://doi.org/10.5281/zenodo.22904850) |
+| v0.3.0 | [10.5281/zenodo.25657881](https://doi.org/10.5281/zenodo.25657881) |
 | v0.2.0 | [10.5281/zenodo.23603498](https://doi.org/10.5281/zenodo.23603498) |
 | v0.1.0 | [10.5281/zenodo.22904851](https://doi.org/10.5281/zenodo.22904851) |
 
