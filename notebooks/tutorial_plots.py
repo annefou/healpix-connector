@@ -50,7 +50,11 @@ def basemap(ax=None, extent=None, figsize=(7, 6), title=None, projection=None):
         ax.set_extent(extent, crs=PLATE)
     ax.add_feature(cfeature.LAND, facecolor="0.92", zorder=0)
     ax.add_feature(cfeature.OCEAN, facecolor="#eaf2fa", zorder=0)
-    ax.coastlines(resolution="10m", linewidth=0.6, color="0.4")
+    # Above the data (zorder 2), not under it. Cells drawn opaque over the
+    # coastline leave a quilt of coloured shapes with no geography in it, and
+    # a reader cannot tell sea from land -- which is the first thing a
+    # biologist checks on any map of records.
+    ax.coastlines(resolution="10m", linewidth=0.7, color="0.25", zorder=5)
     gl = ax.gridlines(draw_labels=True, linewidth=0.3, color="0.7", alpha=0.6)
     gl.top_labels = gl.right_labels = False
     if title:

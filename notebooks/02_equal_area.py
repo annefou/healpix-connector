@@ -94,9 +94,14 @@ for south in (46.0, 50.0, 54.0, 58.0, 62.0, 66.0, 70.0):
 # %% [markdown]
 # ### Seeing it
 #
-# This has to be drawn on an **equal-area projection**. On the usual lon/lat
-# plot a 0.5 degree box at 70N is drawn exactly as wide as one at 40N, which
-# hides the whole point.
+# Two things have to be right for this picture to mean anything. It must be
+# drawn on an **equal-area projection**, because on the usual lon/lat plot a
+# box at 70N is drawn exactly as wide as one at 40N, which hides the whole
+# point. And the two shapes must **start the same size**, or the comparison is
+# between a big thing and a small thing rather than between two grids.
+#
+# So the box size is solved for, not chosen: the degree width whose area at
+# the southern end equals one depth-5 HEALPix cell.
 
 # %%
 import sys
@@ -105,29 +110,64 @@ sys.path.insert(0, ".")
 from tutorial_plots import basemap, draw_boxes, draw_cells, equal_area
 
 import healpix_geo.nested as hn
-from healpix_connector.conventions import ELLIPSOID
+from healpix_connector.conventions import ELLIPSOID, box_area_m2, cell_area_m2
 
-lats = np.arange(44.0, 72.0, 4.0)
-ax = basemap(extent=[-14, 14, 42, 74], figsize=(7, 8),
+DEMO_DEPTH = 5
+LAT0, LON_BOX, LON_CELL = 44.0, -8.0, 6.0
+target = cell_area_m2(DEMO_DEPTH)
+
+# solve for the box width that matches a cell's area at LAT0
+lo, hi = 0.1, 20.0
+for _ in range(60):
+    mid = 0.5 * (lo + hi)
+    if box_area_m2(LON_BOX, LAT0, LON_BOX + mid, LAT0 + mid) < target:
+        lo = mid
+    else:
+        hi = mid
+side = 0.5 * (lo + hi)
+print(f"a depth-{DEMO_DEPTH} cell is {target / 1e6:,.0f} km2")
+print(f"at {LAT0:.0f}N that is a {side:.2f} x {side:.2f} degree box\n")
+
+lats = np.arange(LAT0, 73.0, 7.0)
+print(f"{'latitude':>9} {'box km2':>10} {'cell km2':>10} {'box vs 44N':>11}")
+# NB: not `lat` -- this notebook already has a `lat` array of record
+# latitudes, and a loop variable of that name would quietly replace it.
+for phi in lats:
+    box = box_area_m2(LON_BOX, phi, LON_BOX + side, phi + side) / 1e6
+    cell = cell_area_m2(DEMO_DEPTH) / 1e6
+    ref = box_area_m2(LON_BOX, LAT0, LON_BOX + side, LAT0 + side) / 1e6
+    print(f"{phi:>8.0f}N {box:>10,.0f} {cell:>10,.0f} {box / ref:>10.2f}x")
+
+# %%
+ax = basemap(extent=[-20, 22, 41, 76], figsize=(7.5, 8),
              projection=equal_area(central_lon=0.0, central_lat=58.0),
-             title="same degree size, shrinking area")
+             title=f"equal in area at {LAT0:.0f}N: what happens further north")
 
-# a column of 0.5 degree boxes, and HEALPix cells beside them
-draw_boxes(ax, west=np.full_like(lats, -6.0), south=lats, step_deg=STEP * 8,
-           edgecolor="tab:red", linewidth=1.4)
-probe = np.unique(np.asarray(
-    hn.lonlat_to_healpix(np.full_like(lats, 4.0), lats + 2.0, np.uint8(5),
-                         ellipsoid=ELLIPSOID), dtype="uint64"))
-draw_cells(ax, probe, 5, edgecolor="tab:blue", linewidth=1.4)
-ax.plot([], [], color="tab:red", lw=1.4, label="lon/lat boxes (4 x 4 deg)")
-ax.plot([], [], color="tab:blue", lw=1.4, label="HEALPix depth 5")
+draw_boxes(ax, west=np.full_like(lats, LON_BOX), south=lats, step_deg=side,
+           edgecolor="tab:red", linewidth=1.6)
+
+# one cell per latitude, looked up individually: np.unique would silently drop
+# any two probes that landed in the same cell and leave gaps in the column
+cells = np.array(
+    [hn.lonlat_to_healpix(np.array([LON_CELL]), np.array([phi + side / 2]),
+                          np.uint8(DEMO_DEPTH), ellipsoid=ELLIPSOID)[0]
+     for phi in lats], dtype="uint64")
+draw_cells(ax, cells, DEMO_DEPTH, edgecolor="tab:blue", linewidth=1.6)
+
+ax.plot([], [], color="tab:red", lw=1.6, label=f"lon/lat box, {side:.2f} deg square")
+ax.plot([], [], color="tab:blue", lw=1.6, label=f"HEALPix depth {DEMO_DEPTH}")
 ax.legend(loc="lower left")
 plt.show()
 
 # %% [markdown]
-# The red boxes narrow steadily toward the top of the map. The blue cells do
-# not: they tilt, but they keep their area. That tilt is the price, and the
+# Both columns start the same size at the bottom of the map. Going north the
+# red boxes narrow steadily, because a degree of longitude is shorter nearer
+# the pole; by the top row the same box holds roughly half the area it held at
+# 44N. The blue cells only tilt. That tilt is the price of the grid, and the
 # constant area is what it buys.
+#
+# This is why a count per red box is not a density and a count per blue cell
+# is.
 
 # %% [markdown]
 # ## Does it reorder the map?

@@ -102,7 +102,7 @@ demo_cells = np.unique(
 ax = basemap(extent=[-9.7, -8.3, 41.9, 43.1],
              title=f"HEALPix cells at depth 8, {conventions.cell_area_m2(8) / 1e6:,.0f} km2 each")
 draw_cells(ax, demo_cells, 8, values=np.arange(demo_cells.size),
-           cmap="Pastel2", edgecolor="0.3", linewidth=0.7)
+           cmap="Pastel2", edgecolor="0.3", linewidth=0.7, alpha=0.55)
 plt.show()
 
 # %% [markdown]
