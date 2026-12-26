@@ -1,0 +1,115 @@
+{
+  "bbox": [
+    -11.0,
+    48.0,
+    -4.0,
+    53.0
+  ],
+  "depth": 10,
+  "seed": [
+    -7.5,
+    50.0
+  ],
+  "ellipsoid": "WGS84",
+  "cells": {
+    "total": 7045,
+    "all_sea": 5321,
+    "coastal": 744,
+    "land": 980,
+    "sea_area_km2": 230628.7,
+    "wet": 6065,
+    "reachable": 6056,
+    "wet_but_unreachable": 9
+  },
+  "graph": {
+    "edges": 11724,
+    "mean_degree": 3.8661,
+    "dead_ends": 29,
+    "isolated": 0
+  },
+  "timings_s": {
+    "open_fraction": 0.773,
+    "passages": 0.45,
+    "reachable": 0.02
+  },
+  "obis_2020_h1": {
+    "vs_obis_on_land_flag": {
+      "both": 0,
+      "ours_only": 87,
+      "obis_only": 0,
+      "neither": 21234
+    },
+    "records_with_any_obis_flag": 0,
+    "records": 21321,
+    "classes": {
+      "reachable_sea": 21234,
+      "wet_but_unreachable": 0,
+      "on_land": 87,
+      "outside_grid": 0
+    },
+    "on_land_species": {
+      "Larus fuscus": 53,
+      "Anas platyrhynchos": 3,
+      "Himantopus himantopus": 3,
+      "Larus ridibundus": 2,
+      "Tachybaptus ruficollis": 2,
+      "Lutra lutra": 2,
+      "Raja montagui": 2,
+      "Raja clavata": 2,
+      "Armeria maritima": 2,
+      "Scyliorhinus canicula": 2
+    },
+    "provenance": {
+      "source": "OBIS occurrence API",
+      "api": "https://api.obis.org/v3/occurrence",
+      "params": {
+        "geometry": "POLYGON((-11.050000 47.950000,-3.950000 47.950000,-3.950000 53.050000,-11.050000 53.050000,-11.050000 47.950000))",
+        "startdate": "2020-01-01",
+        "enddate": "2020-06-30"
+      },
+      "backbone": "WoRMS",
+      "matched_in_query_polygon": 22080,
+      "kept_in_region": 21321,
+      "datasets": [
+        "03d772f9-454f-42f6-91df-4d1faf2ead16",
+        "18a40bf8-2615-4ec0-b09a-86c199e15b78",
+        "20078fb0-3f5e-4b1f-94d9-e28efe7d3cde",
+        "2103023b-b56b-424e-8590-e998a1b4df7c",
+        "275ca552-98ad-403f-a2ab-f76b8391b442",
+        "5132b63a-4d7a-41e7-87eb-b5a9d6edc05f",
+        "553e813b-993b-46f4-b42e-d3a5bf064572",
+        "5c4667b8-8d93-4768-bc7e-3c31cde1cf18",
+        "67c16cec-808b-419d-9dd5-c1ca685af89c",
+        "924c4d25-6358-44a3-8f4d-24086256ad3e",
+        "966c15b3-e0ea-4fa6-8c7b-92955d668bf2",
+        "9c2d6787-245d-4661-b052-c14bccfe1c1b",
+        "a6d93225-92cc-4219-a062-175b62ce70d5",
+        "a95c77bc-64db-43d5-b3bd-0bb964abaf69",
+        "ae3aa69a-bbb1-4951-8d4d-dd8938f0a8be",
+        "ba3fc1a0-5ad0-4621-8712-e01292d9872c",
+        "bdf60768-eed9-4ef1-9eb8-7eccaf36330b",
+        "c238cd9b-50c0-4185-9ed2-0bccb25e6386",
+        "c46e6e28-87a1-4464-a44e-d6ab96511580",
+        "c73dd14a-86cc-4b98-b9a8-e33e5cef11cf",
+        "dcf9975f-d35f-4433-826b-376385121c98",
+        "eaea291a-1e1d-4382-b86f-ac3cc15b8d5a",
+        "eb79aef0-41e0-4aa3-834f-b0283686ca60",
+        "ee61ea7c-9a35-48f7-a341-39473408343b",
+        "ef3983d9-29f8-44d0-9958-bd27c59def99"
+      ],
+      "query_doi": null,
+      "retrieved_at": "2026-12-26T09:54:02+00:00",
+      "producer": "healpix-connector 0.2.0"
+    }
+  },
+  "ices_rectangles": {
+    "count": 92,
+    "largest": {
+      "27E5": 108,
+      "27E2": 108,
+      "27E1": 107,
+      "27D9": 107,
+      "27E0": 107
+    }
+  }
+}
