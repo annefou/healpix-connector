@@ -1,3 +1,5 @@
+import inspect
+
 import numpy as np
 import pytest
 
@@ -201,3 +203,70 @@ def test_needed_oversample_is_the_smallest_the_guard_accepts():
         if s > 1:
             with pytest.raises(ValueError, match="source samples wide"):
                 check_binning_valid(depth, res, lat, s - 1)
+
+
+# ------------------------------------- cross-validation against healpix-resample
+
+
+def test_oversampled_binning_converges_to_exact_wgs84_overlap():
+    """Our centre-binning must converge to GRID4EARTH's exact overlap remap.
+
+    `bin_to_cells` assigns each source sample to the cell containing its centre,
+    which is only approximate: a pixel straddling a cell edge is counted wholly
+    on one side. `oversample` shrinks that error by sampling a finer lattice.
+    The exact answer is healpix-resample's OverlapConservativeResampler, which
+    integrates the true area of intersection.
+
+    Until healpix-resample 2026.12.0 that resampler was sphere-only
+    (GRID4EARTH/healpix-resample#64, closed 2026-12-01 by PR #133), so the two
+    could not be compared without hand-correcting latitudes. Now it takes
+    ellipsoid="WGS84" and transforms geodetic to authalic latitudes itself, so
+    this is a like-for-like check of two independent implementations.
+
+    Note `normalization="covered"`. The default, "destination", divides by the
+    whole cell area, so a cell the regional source only partly covers comes back
+    scaled down by its covered fraction rather than averaged over it. On this
+    field that is the difference between a 6.07..7.52 range and 0.04..7.42.
+    """
+    hr = pytest.importorskip("healpix_resample")
+    if "ellipsoid" not in inspect.signature(
+        hr.OverlapConservativeResampler.__init__
+    ).parameters:
+        pytest.skip("healpix-resample predates the WGS84 overlap remap (#133)")
+
+    depth, res = 7, 0.25
+    lon_e = np.arange(-11.0, -4.0 + res / 2, res)
+    lat_e = np.arange(48.0, 53.0 + res / 2, res)
+    lon_c = 0.5 * (lon_e[:-1] + lon_e[1:])
+    lat_c = 0.5 * (lat_e[:-1] + lat_e[1:])
+
+    LON, LAT = np.meshgrid(lon_c, lat_c)
+    field = 10.0 + 3.0 * np.sin(np.radians(4 * LON)) + 2.0 * np.cos(np.radians(3 * LAT))
+
+    res_obj = hr.OverlapConservativeResampler(
+        lon_e, lat_e, level=depth, nest=True, ellipsoid="WGS84", normalization="covered"
+    ).resample(field, quantity="intensive")
+    order = np.argsort(np.asarray(res_obj.cell_ids))
+    ex_ids = np.asarray(res_obj.cell_ids)[order]
+    ex_val = np.asarray(res_obj.cell_data)[order]
+
+    errors = {}
+    for ov in (8, 32):
+        st = bin_to_cells(field, lon_c, lat_c, depth, res, oversample=ov)
+        common = np.intersect1d(st.cell_ids, ex_ids)
+        assert common.size > 100, "the two should agree on which cells exist"
+        mine = st.mean[np.searchsorted(st.cell_ids, common)]
+        theirs = ex_val[np.searchsorted(ex_ids, common)]
+        errors[ov] = float(np.mean(np.abs(mine - theirs)))
+
+    # Agreement at the coarsest oversample the guard allows is already good, and
+    # refining must improve it -- that is what makes this a convergence check
+    # rather than a one-off coincidence.
+    assert errors[8] < 1e-3, errors
+    assert errors[32] < errors[8], f"refining did not converge: {errors}"
+
+
+def test_guard_points_at_the_exact_remap():
+    """The guard must keep naming the alternative, not just refuse."""
+    with pytest.raises(ValueError, match="overlap-conservative"):
+        check_binning_valid(depth=7, res_deg=0.25, lat=50.0, oversample=1)

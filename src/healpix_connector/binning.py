@@ -4,9 +4,25 @@ Each source pixel is assigned to the WGS84 HEALPix cell that contains its
 centre, and per-cell statistics are computed with the pixel's area as weight.
 This is accurate when source pixels are much smaller than the target cells:
 the only error is at cell edges, where a pixel is counted wholly in one cell.
-``MIN_CELL_TO_PIXEL_RATIO`` enforces that; below it, use an exact overlap
-method (healpix-resample's OverlapConservativeResampler, with authalic-latitude
-bounds so its cells match healpix-geo's WGS84 cells).
+``MIN_CELL_TO_PIXEL_RATIO`` enforces that; below it, either raise
+``oversample`` or use the exact overlap method, healpix-resample's
+``OverlapConservativeResampler(..., ellipsoid="WGS84")``. That resampler was
+sphere-only until healpix-resample 2026.12.0, which is why this module once
+told you to hand-correct its latitude bounds; since PR #133 it transforms
+geodetic to authalic latitudes itself, so its cells match healpix-geo's WGS84
+cells natively. ``test_oversampled_binning_converges_to_exact_wgs84_overlap``
+checks the two agree, and that refining ``oversample`` closes the gap.
+
+Two reasons this module still bins rather than delegating. The resampler
+returns a mean per cell and nothing else, so the spread below would be lost
+(GRID4EARTH/healpix-resample#63 asks for ``std``/``var``, still open); and it
+pulls in torch, which the core path here deliberately does not require. If you
+only need the mean and already have torch, prefer the resampler: it is exact.
+
+One trap if you do. Its default ``normalization="destination"`` divides by the
+whole cell area, so a cell a regional source only partly covers comes back
+scaled down by its covered fraction rather than averaged over it. Pass
+``normalization="covered"`` for a regional extract.
 
 Unlike a conservative mean alone, binning also yields the spread of the source
 field inside each cell: the part of the signal that one number per cell hides.
