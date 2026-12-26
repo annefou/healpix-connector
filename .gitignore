@@ -7,3 +7,6 @@ data/
 data/climatedt/
 dist/
 examples/results/*_store/
+
+# MyST build output (pixi run -e docs docs)
+_build/

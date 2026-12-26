@@ -60,6 +60,17 @@ matplotlib = ">=3.8"
 # cannot show output the code no longer produces.
 notebooks = "jupytext --to ipynb --execute notebooks/*.py"
 
+[feature.docs.dependencies]
+# Builds the tutorial site. mystmd renders the committed .ipynb directly, so the
+# site shows the outputs recorded in the repo rather than re-running notebooks
+# against OBIS and CHELSA inside CI, where either being down would fail a build
+# that has nothing to do with them.
+mystmd = ">=1.3"
+
+[feature.docs.tasks]
+docs = "myst build --html"
+docs-serve = "myst start"
+
 [feature.connectivity.dependencies]
 # Criterion 3 of doi:10.1016/j.envsoft.2021.105210: flows across the land-sea
 # interface. healpix-analyse.obstacles already implements it (open_fraction,
@@ -90,6 +101,7 @@ healpix-connector = { path = ".", editable = true }
 [environments]
 test = ["test", "convert", "biodiversity"]
 notebooks = ["notebooks", "test", "convert", "biodiversity"]
+docs = { features = ["docs"], no-default-feature = true }
 climatedt = ["convert", "climatedt", "test"]
 convert = ["convert"]
 connectivity = { features = ["connectivity"], no-default-feature = true }

@@ -60,6 +60,9 @@ taxonomy WoRMS, datasets 10, retrieved 2026-12-26
 
 ## Tutorials
 
+Rendered at **<https://annefou.github.io/healpix-connector/>**.
+
+
 `notebooks/` teaches the library, one short notebook at a time, each needing nothing but a
 network connection. Start with
 [`01_getting_started`](notebooks/01_getting_started.ipynb): depth and equal area, regions,
