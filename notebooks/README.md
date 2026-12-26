@@ -8,11 +8,13 @@ needs nothing but a network connection: no account, no API key, no credentials.
 | 01 | `01_getting_started.py` | depth and equal area, regions, connectors, provenance |
 | 02 | `02_equal_area.py` | equal area on real data: what it changes, and what it does not |
 | 03 | `03_changing_scale.py` | exact roll-up by the parent relation, and the two ways to get it wrong |
-| 04 | *planned* | one store served onto the EEA grid, UTM and ICES rectangles |
+| 04 | `04_reporting_grids.py` | one store served onto the EEA grid, UTM and ICES rectangles |
 
 ```bash
 pixi run -e notebooks jupyter lab notebooks/01_getting_started.ipynb
 ```
+
+Read them in order: 02 and 03 establish the two properties 04 relies on.
 
 ## How these are authored
 
