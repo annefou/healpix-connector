@@ -9,6 +9,8 @@ import numpy as np
 import pytest
 
 from healpix_connector import ices
+from healpix_connector.conventions import ELLIPSOID
+from healpix_geo import nested
 
 # (name, west, south, east, north, ICES's published AREA_KM2)
 ICES_PUBLISHED = [
@@ -176,3 +178,29 @@ def test_cells_are_weighted_by_their_valid_area():
     _, even, _ = ices.aggregate(_Stats(10, covering, values, full), ["39F1"])
     _, tilted, _ = ices.aggregate(_Stats(10, covering, values, partial), ["39F1"])
     assert tilted[0] < even[0]
+
+
+def test_cells_to_rectangles_works_west_of_greenwich():
+    """healpix-geo returns longitude in [0, 360); the ICES grid is in [-180, 180).
+
+    Without the wrap every cell west of Greenwich silently gets "", which is a
+    third of the grid (it reaches 44W). Checked against `rectangle_name` fed the
+    coordinates directly, which is the path the other tests take and the reason
+    this went unnoticed.
+    """
+    lons = np.array([-40.0, -20.0, -7.5, -0.5, 0.5, 20.0, 60.0])
+    lats = np.full(lons.size, 50.0)
+    depth = 10
+    cells = np.asarray(
+        nested.lonlat_to_healpix(lons, lats, np.uint8(depth), ellipsoid=ELLIPSOID),
+        dtype="uint64",
+    )
+    got = ices.cells_to_rectangles(cells, depth)
+    assert "" not in got.tolist(), f"empty names for {lons[got == '']}"
+
+    # Each cell's own centre decides, so compare against the centre, not the input.
+    clon, clat = nested.healpix_to_lonlat(cells, np.uint8(depth), ellipsoid=ELLIPSOID)
+    clon = np.asarray(clon, dtype=float)
+    clon = np.where(clon > 180.0, clon - 360.0, clon)
+    expected = [ices.rectangle_name(float(a), float(b)) for a, b in zip(clon, np.asarray(clat))]
+    assert got.tolist() == expected
