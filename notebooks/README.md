@@ -16,6 +16,22 @@ pixi run -e notebooks jupyter lab notebooks/01_getting_started.ipynb
 
 Read them in order: 02 and 03 establish the two properties 04 relies on.
 
+## Figures
+
+These are read by biologists before they are read by programmers, so every
+claim that can be a picture is one. `tutorial_plots.py` holds the map
+boilerplate: a coastline basemap, real HEALPix cell polygons via
+`healpix_geo.nested.vertices`, lon/lat boxes, and an equal-area projection for
+figures that are *about* area (on a plain lon/lat plot a box at 70N is drawn as
+wide as one at 40N, which hides exactly what tutorial 02 is showing).
+
+It is deliberately not part of the library. GRID4EARTH has `healpix-plot` for
+serious rendering; this is only here so a notebook can draw a map in three
+lines instead of twenty.
+
+It is a plain module rather than a notebook, which is why the `notebooks` task
+globs `notebooks/0*.py` and not `notebooks/*.py`.
+
 ## How these are authored
 
 The **`.py` is the source of truth** and the `.ipynb` is generated from it by

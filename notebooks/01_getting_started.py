@@ -76,6 +76,41 @@ for lat in (0, 30, 45, 60, 75):
 # reason most of this library exists.
 
 # %% [markdown]
+# Here is what that looks like on the ground. These are real cell boundaries,
+# not a sketch:
+
+# %%
+import sys
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+sys.path.insert(0, ".")  # the tutorials' plotting helpers, not part of the library
+from tutorial_plots import basemap, draw_cells
+
+import healpix_geo.nested as hn
+
+demo_lon, demo_lat = np.meshgrid(np.linspace(-9.5, -8.5, 60), np.linspace(42.0, 43.0, 60))
+demo_cells = np.unique(
+    np.asarray(
+        hn.lonlat_to_healpix(demo_lon.ravel(), demo_lat.ravel(), np.uint8(8),
+                             ellipsoid=conventions.ELLIPSOID),
+        dtype="uint64",
+    )
+)
+
+ax = basemap(extent=[-9.7, -8.3, 41.9, 43.1],
+             title=f"HEALPix cells at depth 8, {conventions.cell_area_m2(8) / 1e6:,.0f} km2 each")
+draw_cells(ax, demo_cells, 8, values=np.arange(demo_cells.size),
+           cmap="Pastel2", edgecolor="0.3", linewidth=0.7)
+plt.show()
+
+# %% [markdown]
+# Two things to notice. The cells are **not aligned to lines of latitude and
+# longitude** -- that tilt is what buys the equal area. And every one of them
+# covers the same number of square kilometres, here and at the pole.
+
+# %% [markdown]
 # ## 2. Ask for a region
 #
 # A `Region` is what every connector takes. The simplest is a bounding box, in
@@ -176,29 +211,26 @@ for key, value in sorted(res.provenance.items()):
 # %%
 import collections
 
-import matplotlib.pyplot as plt
-import healpix_geo.nested as hn
-
 per_cell = collections.Counter(r["cell"] for r in rows)
 cell_ids = np.array(sorted(per_cell), dtype="uint64")
-lon, lat = hn.healpix_to_lonlat(cell_ids, np.uint8(DEPTH), ellipsoid=conventions.ELLIPSOID)
-lon = np.where(np.asarray(lon) > 180, np.asarray(lon) - 360, np.asarray(lon))
 n = np.array([per_cell[int(c)] for c in cell_ids])
 
-fig, ax = plt.subplots(figsize=(6, 5))
-sc = ax.scatter(lon, lat, s=20 * n, c=n, cmap="viridis", edgecolor="k", linewidth=0.3)
-ax.set_xlabel("longitude")
-ax.set_ylabel("latitude")
-ax.set_title(f"Delphinus delphis, {len(rows)} records on {len(occupied)} cells (depth {DEPTH})")
-fig.colorbar(sc, ax=ax, label="records per cell")
-ax.grid(alpha=0.3)
+ax = basemap(extent=[-9.7, -8.3, 41.9, 43.1],
+             title=f"{name['query']}: {len(rows)} records on {len(occupied)} cells")
+draw_cells(ax, cell_ids, DEPTH, values=n, cmap="viridis",
+           label="records per cell", edgecolor="0.3", linewidth=0.5)
 plt.show()
 
 # %% [markdown]
-# Note the longitude wrap on the line above. `healpix_to_lonlat` returns
-# longitude in `[0, 360)`, and anything expecting `[-180, 180)` -- a matplotlib
-# axis, a bounding box, a shapefile -- silently drops everything west of
-# Greenwich without it. It is the most common mistake made with this grid.
+# Because the cells are equal-area, **the colour is already a density**. On a
+# lon/lat grid the same picture would need every cell divided by its own area
+# first, and tutorial 02 measures what happens when you forget.
+#
+# One trap worth meeting now: `healpix_to_lonlat` and `vertices` return
+# longitude in `[0, 360)`, not `[-180, 180)`. Anything expecting the latter --
+# a matplotlib axis, a bounding box, a shapefile -- silently drops everything
+# west of Greenwich. `tutorial_plots.wrap180` does it here; do it yourself in
+# your own code. It is the most common mistake made with this grid.
 
 # %% [markdown]
 # ## What comes next

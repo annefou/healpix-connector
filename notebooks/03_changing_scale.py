@@ -119,6 +119,47 @@ for depth in (10, 9, 8, 7):
 # is still available after the roll-up.
 
 # %% [markdown]
+# ### What that looks like
+#
+# The same field, rolled up from the one depth-11 store. Nothing is re-read and
+# nothing is re-projected between these panels: each is a bit shift of the one
+# before it.
+
+# %%
+import sys
+
+import matplotlib.pyplot as plt
+
+sys.path.insert(0, ".")
+from tutorial_plots import PLATE, basemap, draw_cells
+
+levels = [11, 10, 9, 8]
+stores = {11: fine} | {d: coarsen(fine, d) for d in levels[1:]}
+
+fig, axes = plt.subplots(2, 2, figsize=(11, 9),
+                         subplot_kw={"projection": PLATE})
+vmin = float(np.nanmin(fine.mean))
+vmax = float(np.nanmax(fine.mean))
+
+for ax, depth in zip(axes.ravel(), levels):
+    store = stores[depth]
+    basemap(ax=ax, extent=[-11.3, -4.7, 47.7, 52.3],
+            title=f"depth {depth}: {store.cell_ids.size:,} cells, "
+                  f"{cell_size_m(depth) / 1000:.1f} km")
+    draw_cells(ax, store.cell_ids, depth, values=store.mean,
+               cmap="RdYlBu_r", vmin=vmin, vmax=vmax)
+
+fig.suptitle("Max temperature of the warmest month, one store rolled up by bit shift")
+fig.tight_layout()
+plt.show()
+
+# %% [markdown]
+# Reading left to right, top to bottom, four cells become one each time, and
+# the value of the parent is the area-weighted mean of its four children. The
+# colour scale is shared, so the panels are directly comparable: the pattern
+# coarsens, it does not drift.
+
+# %% [markdown]
 # ## 4. The first easy mistake: changing the lattice too
 #
 # That comparison held the sampling fixed on purpose. If you instead let each
@@ -177,10 +218,29 @@ print(f"weighted (coarsen):    max |diff| {np.max(np.abs(w - b)):.2e} degC")
 print(f"unweighted:            max |diff| {np.max(np.abs(u - b)):.2e} degC")
 
 # %% [markdown]
-# Edge cells are the reason: a cell half-covered by the source carries half the
-# weight, and counting it equally with a full one tilts the parent toward it.
-# `coarsen` does this for you, which is the main reason to use it rather than
-# writing the bit shift yourself.
+# Edge cells are the reason, and the map says where they are: a rim around the
+# window we asked for, and nothing inside it.
+
+# %%
+error = np.full(shared.size, np.nan)
+error = np.abs(u - b)
+
+ax = basemap(extent=[-11.3, -4.7, 47.7, 52.3],
+             title="error from averaging children equally instead of by area")
+draw_cells(ax, shared, DEPTH, values=error, cmap="inferno_r",
+           label="|difference| (degC)")
+plt.show()
+
+# %% [markdown]
+# A cell half-covered by the source carries half the weight, and counting it
+# equally with a full one tilts the parent toward it. Away from the rim every
+# child is full, the weights are all equal, and the error is zero -- which is
+# why dropping them looks harmless until the edge of the data is somewhere that
+# matters. Here the edge is the box we requested; in real work it is a
+# coastline, a national border, or the end of a satellite swath.
+#
+# `coarsen` carries the weights for you, which is the main reason to use it
+# rather than writing the bit shift yourself.
 
 # %% [markdown]
 # ## 6. What it costs

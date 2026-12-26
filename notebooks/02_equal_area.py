@@ -92,6 +92,44 @@ for south in (46.0, 50.0, 54.0, 58.0, 62.0, 66.0, 70.0):
     print(f"{south:>8.0f}N {a:>10.0f} {a / ref:>8.2f}")
 
 # %% [markdown]
+# ### Seeing it
+#
+# This has to be drawn on an **equal-area projection**. On the usual lon/lat
+# plot a 0.5 degree box at 70N is drawn exactly as wide as one at 40N, which
+# hides the whole point.
+
+# %%
+import sys
+
+sys.path.insert(0, ".")
+from tutorial_plots import basemap, draw_boxes, draw_cells, equal_area
+
+import healpix_geo.nested as hn
+from healpix_connector.conventions import ELLIPSOID
+
+lats = np.arange(44.0, 72.0, 4.0)
+ax = basemap(extent=[-14, 14, 42, 74], figsize=(7, 8),
+             projection=equal_area(central_lon=0.0, central_lat=58.0),
+             title="same degree size, shrinking area")
+
+# a column of 0.5 degree boxes, and HEALPix cells beside them
+draw_boxes(ax, west=np.full_like(lats, -6.0), south=lats, step_deg=STEP * 8,
+           edgecolor="tab:red", linewidth=1.4)
+probe = np.unique(np.asarray(
+    hn.lonlat_to_healpix(np.full_like(lats, 4.0), lats + 2.0, np.uint8(5),
+                         ellipsoid=ELLIPSOID), dtype="uint64"))
+draw_cells(ax, probe, 5, edgecolor="tab:blue", linewidth=1.4)
+ax.plot([], [], color="tab:red", lw=1.4, label="lon/lat boxes (4 x 4 deg)")
+ax.plot([], [], color="tab:blue", lw=1.4, label="HEALPix depth 5")
+ax.legend(loc="lower left")
+plt.show()
+
+# %% [markdown]
+# The red boxes narrow steadily toward the top of the map. The blue cells do
+# not: they tilt, but they keep their area. That tilt is the price, and the
+# constant area is what it buys.
+
+# %% [markdown]
 # ## Does it reorder the map?
 #
 # Bin the records into lon/lat boxes, then rank them two ways: by raw count, and
