@@ -6,7 +6,7 @@ needs nothing but a network connection: no account, no API key, no credentials.
 | | | teaches |
 |---|---|---|
 | 01 | `01_getting_started.py` | depth and equal area, regions, connectors, provenance |
-| 02 | *planned* | why equal-area cells change what a map of records means |
+| 02 | `02_equal_area.py` | equal area on real data: what it changes, and what it does not |
 | 03 | *planned* | changing scale exactly, with `coarsen` |
 | 04 | *planned* | one store served onto the EEA grid, UTM and ICES rectangles |
 

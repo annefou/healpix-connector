@@ -1,0 +1,240 @@
+# ---
+# jupyter:
+#   jupytext:
+#     text_representation:
+#       extension: .py
+#       format_name: percent
+#   kernelspec:
+#     display_name: Python 3
+#     language: python
+#     name: python3
+# ---
+
+# %% [markdown]
+# # Equal area, and what it changes about a map of records
+#
+# Tutorial 01 said HEALPix cells are equal-area and that this makes a count a
+# density for free. This one shows what that is worth on real data, and -- just
+# as important -- what it is *not* worth.
+#
+# The honest summary, which you will see measured below: correcting for area
+# usually does **not** reorder your map. It changes **how far apart** the values
+# are, by more than 40 % over the latitudes in this example. Rankings are robust;
+# magnitudes are not. If your conclusion is "A is richer than B" you may be
+# fine. If it is "A is twice as rich as B" you are not.
+
+# %%
+import collections
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+from healpix_connector import conventions
+from healpix_connector.connectors import obis
+from healpix_connector.region import Region
+
+# %% [markdown]
+# ## The data
+#
+# Harbour porpoise in the northeast Atlantic for one year. The region spans a
+# wide latitude band on purpose: that is where the geometry bites.
+#
+# This cell takes about half a minute. Nothing is mirrored; the records are read
+# from OBIS on request.
+
+# %%
+REGION = Region.from_bbox(-12.0, 44.0, 12.0, 72.0)
+STEP = 0.5          # the lon/lat grid we are comparing against, in degrees
+DEPTH = 7           # HEALPix, 2,594 km2 per cell
+
+name = obis.match_name("Phocoena phocoena")
+res = obis.search(
+    REGION,
+    aphia_id=name["aphia_id"],
+    filters={"startdate": "2024-01-01", "enddate": "2024-12-31"},
+)
+lon = np.array([r["decimalLongitude"] for r in res.records])
+lat = np.array([r["decimalLatitude"] for r in res.records])
+
+print(f"{len(res.records):,} records, latitude {lat.min():.1f} to {lat.max():.1f}")
+print(f"from {len(res.provenance['datasets'])} datasets, retrieved {res.provenance['retrieved_at'][:10]}")
+
+# %% [markdown]
+# ## The geometry, before touching the data
+#
+# A lon/lat box of fixed degree size shrinks toward the pole. Its exact area is
+#
+# $$A = R^2 \,\Delta\lambda\, \left(\sin\phi_2 - \sin\phi_1\right)$$
+#
+# so the shrinkage is a property of the grid, known before any record arrives.
+# A HEALPix cell's area is the same number everywhere.
+
+# %%
+R = conventions._AUTHALIC_RADIUS_M
+
+
+def box_area_km2(south_deg, step=STEP):
+    """Exact area of a lon/lat box whose southern edge is at `south_deg`."""
+    return (
+        R**2
+        * np.radians(step)
+        * (np.sin(np.radians(south_deg + step)) - np.sin(np.radians(south_deg)))
+        / 1e6
+    )
+
+
+hp_km2 = conventions.cell_area_m2(DEPTH) / 1e6
+print(f"HEALPix depth {DEPTH}: {hp_km2:,.0f} km2 per cell, at every latitude\n")
+print(f"{'latitude':>10} {'box km2':>10} {'vs 46N':>8}")
+ref = box_area_km2(46.0)
+for south in (46.0, 50.0, 54.0, 58.0, 62.0, 66.0, 70.0):
+    a = box_area_km2(south)
+    print(f"{south:>8.0f}N {a:>10.0f} {a / ref:>8.2f}")
+
+# %% [markdown]
+# ## Does it reorder the map?
+#
+# Bin the records into lon/lat boxes, then rank them two ways: by raw count, and
+# by count divided by each box's own area.
+
+# %%
+bi = np.floor(lon / STEP).astype(int)
+bj = np.floor(lat / STEP).astype(int)
+counts = collections.Counter(zip(bi.tolist(), bj.tolist()))
+
+boxes = [
+    {"south": j * STEP, "count": c, "area_km2": box_area_km2(j * STEP), "ij": (i, j)}
+    for (i, j), c in counts.items()
+]
+for b in boxes:
+    b["per_km2"] = b["count"] / b["area_km2"]
+
+areas = [b["area_km2"] for b in boxes]
+print(f"{len(boxes)} occupied boxes, {min(areas):.0f} to {max(areas):.0f} km2 "
+      f"(a factor of {max(areas) / min(areas):.2f})")
+
+top_count = {b["ij"] for b in sorted(boxes, key=lambda b: -b["count"])[:10]}
+top_density = {b["ij"] for b in sorted(boxes, key=lambda b: -b["per_km2"])[:10]}
+print(f"top ten by count and by density differ in "
+      f"{len(top_count ^ top_density) // 2} of 10 boxes")
+
+# %% [markdown]
+# Zero. Not one box moves.
+#
+# That is a real result and it is worth sitting with, because the opposite is
+# often implied. The reason is visible in the data: this species' records are
+# concentrated between 51 and 54 degrees, so almost every box in contention sits
+# at a similar latitude and takes almost the same correction. A correction
+# applied nearly uniformly cannot reorder anything.
+#
+# **Do not generalise it.** It is a property of this distribution, not of the
+# method. A dataset spread evenly over the same latitudes would reorder.
+
+# %% [markdown]
+# ## What it does change
+#
+# Group the boxes into latitude bands and compare each band against the
+# southernmost, first as a raw count per box and then as records per km2.
+
+# %%
+BAND = 4
+bands: dict[int, list[dict]] = {}
+for b in boxes:
+    bands.setdefault(int(b["south"] // BAND * BAND), []).append(b)
+
+rows = []
+ref_count = ref_density = None
+for south in sorted(bands):
+    group = bands[south]
+    mean_count = float(np.mean([b["count"] for b in group]))
+    mean_density = float(np.mean([b["per_km2"] for b in group]))
+    if ref_count is None:
+        ref_count, ref_density = mean_count, mean_density
+    rows.append({
+        "band": f"{south}-{south + BAND}N",
+        "boxes": len(group),
+        "count_ratio": mean_count / ref_count,
+        "density_ratio": mean_density / ref_density,
+    })
+    rows[-1]["understated_pct"] = 100 * (rows[-1]["density_ratio"] / rows[-1]["count_ratio"] - 1)
+
+print(f"{'band':>10} {'boxes':>6} {'count x':>9} {'density x':>10} {'understated':>12}")
+for r in rows:
+    print(f"{r['band']:>10} {r['boxes']:>6} {r['count_ratio']:>9.2f} "
+          f"{r['density_ratio']:>10.2f} {r['understated_pct']:>11.1f} %")
+
+# %% [markdown]
+# Reading a count per box as a density **understates the northern bands**, and
+# the error grows with latitude: a few per cent in the south, over 40 % by
+# 60-64 degrees. The ordering of the bands is untouched; the distances between
+# them are not.
+#
+# Two cautions on that table. The reference band holds very few boxes, so its
+# mean is noisy -- the *pattern* across bands is the result, not any single
+# number. And the understatement is purely geometric: it is the ratio of the
+# reference band's box area to this band's, which you could have written down
+# before seeing a single record.
+
+# %% [markdown]
+# ## On HEALPix you do not do any of this
+#
+# Bin the same records to cells and the count *is* the density, up to one
+# constant that is the same everywhere. There is no per-cell area to look up and
+# no correction to forget.
+
+# %%
+import healpix_geo.nested as hn
+
+cells = hn.lonlat_to_healpix(lon, lat, np.uint8(DEPTH), ellipsoid=conventions.ELLIPSOID)
+per_cell = collections.Counter(np.asarray(cells).tolist())
+print(f"{len(res.records):,} records on {len(per_cell):,} cells at depth {DEPTH}")
+print(f"densest cell: {max(per_cell.values()):,} records = "
+      f"{max(per_cell.values()) / hp_km2:.3f} per km2")
+print(f"every cell is {hp_km2:,.0f} km2, so ranking by count and by density "
+      f"are the same ordering by construction")
+
+# %% [markdown]
+# ## The picture
+
+# %%
+fig, axes = plt.subplots(1, 2, figsize=(11, 5), sharey=True)
+
+ax = axes[0]
+sc = ax.scatter([b["south"] for b in boxes], [b["count"] for b in boxes],
+                c=[b["area_km2"] for b in boxes], cmap="plasma", s=18)
+ax.set_yscale("log")
+ax.set_xlabel("latitude of box (deg N)")
+ax.set_ylabel("records in box")
+ax.set_title(f"lon/lat {STEP} deg: box area varies")
+fig.colorbar(sc, ax=ax, label="box area (km2)")
+ax.grid(alpha=0.3)
+
+ax = axes[1]
+cell_ids = np.array(sorted(per_cell), dtype="uint64")
+clon, clat = hn.healpix_to_lonlat(cell_ids, np.uint8(DEPTH), ellipsoid=conventions.ELLIPSOID)
+clat = np.asarray(clat)
+n = np.array([per_cell[int(c)] for c in cell_ids])
+ax.scatter(clat, n, c="tab:blue", s=18)
+ax.set_yscale("log")
+ax.set_xlabel("latitude of cell (deg N)")
+ax.set_title(f"HEALPix depth {DEPTH}: every cell {hp_km2:,.0f} km2")
+ax.grid(alpha=0.3)
+
+fig.suptitle(f"Phocoena phocoena, 2024, {len(res.records):,} records")
+fig.tight_layout()
+plt.show()
+
+# %% [markdown]
+# ## What to take away
+#
+# - A lon/lat grid makes you carry a per-cell area. HEALPix does not.
+# - On real, clustered data the area correction often leaves the **ranking**
+#   alone. Do not assume it will; check, as above, with a set difference.
+# - It does change **magnitudes**, systematically and with latitude. Any claim
+#   of the form "twice as many" needs the correction even when "more than" does
+#   not.
+# - The correction is geometric, so you can state its size before looking at
+#   any data. If it is large for your latitudes, the grid choice is already
+#   decided.
+#
+# Next: **03** changes scale exactly, with `coarsen`.
