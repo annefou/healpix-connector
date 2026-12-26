@@ -60,6 +60,13 @@ for levels in range(4):
 #
 # CHELSA's maximum temperature of the warmest month, over the Celtic Sea, at
 # about 1 km. Only the bytes covering the window are fetched.
+#
+# One thing to know before reading the maps. CHELSA is a *land* climatology,
+# but these layers ship no nodata mask, and the window comes back 100 percent
+# finite: the field is continuous across the sea as well as the land. The
+# tutorial uses it purely as a smooth continuous field to show how the grid
+# behaves, so treat the values over water as filling the frame, not as a
+# marine variable.
 
 # %%
 BBOX = (-11.0, 48.0, -5.0, 52.0)
@@ -226,7 +233,7 @@ error = np.full(shared.size, np.nan)
 error = np.abs(u - b)
 
 ax = basemap(extent=[-11.3, -4.7, 47.7, 52.3],
-             title="error from averaging children equally instead of by area")
+             title="error from unweighted averaging")
 draw_cells(ax, shared, DEPTH, values=error, cmap="inferno_r",
            label="|difference| (degC)")
 plt.show()
