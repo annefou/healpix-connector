@@ -74,6 +74,18 @@ def check_binning_valid(depth: int, res_deg: float, lat: float = 0.0, oversample
         )
 
 
+def needed_oversample(depth: int, res_deg: float, lat: float = 0.0) -> int:
+    """The smallest ``oversample`` that :func:`check_binning_valid` will accept.
+
+    Ask for it rather than guessing: the guard refuses a depth whose cells are
+    under ten source samples wide, and a caller that hard-codes a factor will
+    either waste work or trip the guard when the resolution or the latitude
+    changes.
+    """
+    ratio = cell_size_m(depth) / pixel_size_m(res_deg, lat)
+    return max(1, math.ceil(MIN_CELL_TO_PIXEL_RATIO / ratio))
+
+
 def _samples(values, lon, lat, res_deg, oversample, keep):
     """Expand a pixel grid into samples carrying a value and a share of the area.
 

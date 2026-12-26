@@ -42,7 +42,7 @@ from pathlib import Path
 
 import numpy as np
 
-from healpix_connector.binning import MIN_CELL_TO_PIXEL_RATIO, pixel_size_m
+from healpix_connector.binning import needed_oversample, pixel_size_m
 from healpix_connector.conventions import cell_size_m
 from healpix_connector.reporting import ReportingGrid, build_operator, utm_crs_for
 from healpix_connector.sources import chelsa
@@ -55,11 +55,6 @@ DEPTH = 13  # 796 m: the depth at which no 1 km square exceeds 0.5 degC (see --d
 SAMPLES = 10
 OUT = Path(__file__).parent / "results"
 TIFF_DIR = OUT / "celtic_sea_grids"
-
-
-def needed_oversample(depth, res_deg, lat):
-    ratio = cell_size_m(depth) / pixel_size_m(res_deg, lat)
-    return max(1, math.ceil(MIN_CELL_TO_PIXEL_RATIO / ratio))
 
 
 def direct_reference(win, grid, subpixel=4):
