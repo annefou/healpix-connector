@@ -10,12 +10,17 @@ abstract: >-
   their positional uncertainty covers, the download DOI and the taxonomy used.
   Environmental sources are read as zarr-conventions/dggs datasets described by
   a STAC item; converters are provided for CHELSA climatologies, and Climate DT
-  is read through GRID4EARTH's healpix-convert.
+  is read through GRID4EARTH's healpix-convert. From one HEALPix store the
+  library serves any projected reporting grid on request, including the EEA
+  reference grid, UTM and ICES statistical rectangles, so a dataset need not be
+  stored once per grid it is asked for. Categorical layers reduce to per-cell
+  class fractions rather than a majority vote, regions become cell sets with
+  bounded area, and a store coarsens exactly by the NESTED parent relation.
 type: software
 license: MIT
 repository-code: "https://github.com/annefou/healpix-connector"
-version: "0.2.0"
-date-released: "2026-10-23"
+version: "0.3.0"
+date-released: "2026-12-26"
 authors:
   - family-names: "Fouilloux"
     given-names: "Anne"
