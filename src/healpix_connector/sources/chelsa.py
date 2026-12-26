@@ -13,7 +13,12 @@ import numpy as np
 
 from healpix_connector import __version__
 from healpix_connector.binning import CellStats, bin_to_cells
-from healpix_connector.dggs_zarr import cf_grid_mapping_attrs, dggs_attrs
+from healpix_connector.dggs_zarr import (
+    RASTER_EXTENSION,
+    cf_grid_mapping_attrs,
+    dggs_attrs,
+    raster_bands,
+)
 from healpix_connector.sources.geotiff import read_window
 
 SOURCE = {
@@ -121,12 +126,18 @@ def convert(n: int, bbox: tuple[float, float, float, float], depth: int, pad_deg
 
 
 def stac_item(ds, zarr_href: str, bbox: tuple[float, float, float, float]) -> dict:
-    """A minimal STAC 1.0 item describing a converted dataset."""
+    """A minimal STAC 1.0 item describing a converted dataset.
+
+    The asset declares ``raster:bands``, derived from the dataset's own variable
+    attributes, so the unit of every band is discoverable from the catalogue and
+    cannot drift from the store.
+    """
     lon0, lat0, lon1, lat1 = bbox
     a = ds.attrs
     return {
         "type": "Feature",
         "stac_version": "1.0.0",
+        "stac_extensions": [RASTER_EXTENSION],
         "id": a["title"].replace(" ", "-").lower(),
         "bbox": [lon0, lat0, lon1, lat1],
         "geometry": {"type": "Polygon", "coordinates": [[[lon0, lat0], [lon1, lat0], [lon1, lat1], [lon0, lat1], [lon0, lat0]]]},
@@ -144,7 +155,13 @@ def stac_item(ds, zarr_href: str, bbox: tuple[float, float, float, float]) -> di
             "uncertainty_kind": a["uncertainty_kind"],
         },
         "links": [{"rel": "cite-as", "href": f"https://doi.org/{a['source_doi']}"}],
-        "assets": {"data": {"href": zarr_href, "type": "application/vnd+zarr", "roles": ["data"]}},
+        "assets": {"data": {
+            "href": zarr_href,
+            "type": "application/vnd+zarr",
+            "roles": ["data"],
+            # so a consumer learns the unit without opening the store
+            "raster:bands": raster_bands(ds),
+        }},
     }
 
 

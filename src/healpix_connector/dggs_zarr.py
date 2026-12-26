@@ -122,3 +122,40 @@ def cf_grid_mapping_attrs(depth: int) -> dict:
         "semi_major_axis": WGS84["semi_major_axis"],
         "inverse_flattening": WGS84["inverse_flattening"],
     }
+
+
+# The STAC raster extension, which is where an asset declares what its bands
+# hold. Note the spelling difference from CF, which catches people out: CF uses
+# ``units`` on the variable, the raster extension uses ``unit`` on the band.
+RASTER_EXTENSION = "https://stac-extensions.github.io/raster/v1.1.0/schema.json"
+
+# Not data: the grid mapping and the CF time bounds.
+_NOT_A_BAND = ("crs", "time_bnds")
+
+
+def raster_bands(ds) -> list[dict]:
+    """``raster:bands`` for a DGGS dataset's data variables, from the dataset itself.
+
+    Derived rather than written by hand, so the catalogue cannot drift from the
+    store it describes. A consumer can then learn a band's unit without opening
+    the data, which is the whole point of a catalogue; the CF ``units`` attribute
+    on the variable remains the authoritative copy, because it travels with the
+    bytes when a store is moved or handed on without its STAC item.
+
+    ``scale`` and ``offset`` are left out deliberately: these variables hold
+    physical values already, and the extension defaults them to 1 and 0, so
+    stating them would only invite the question of whether they have been applied.
+    """
+    bands = []
+    for name, v in ds.data_vars.items():
+        if name in _NOT_A_BAND:
+            continue
+        band = {"name": str(name), "data_type": str(v.dtype)}
+        for key, field in (("units", "unit"), ("long_name", "description")):
+            if v.attrs.get(key):
+                band[field] = str(v.attrs[key])
+        if v.dtype.kind == "f":
+            # the stores are written with NaN as the fill value
+            band["nodata"] = "nan"
+        bands.append(band)
+    return bands
