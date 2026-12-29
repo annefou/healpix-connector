@@ -49,8 +49,9 @@ Design note: "GRID4EARTH HEALPix data service, with a biodiversity extension"
 
 ## Temporary code (to move upstream once test 1 settles the method)
 
-- `binning.py` → healpix-resample: per-sample weights + `std`/`var` on `GroupByResampler`
-  (it already supports WGS84; its reductions are unweighted mean/sum/min/max/prod).
+- `binning.py` **stays here** (settled 2026-12-29). healpix-resample >= 2026.12.0 has `std`/`var`
+  and `sample_count` on `GroupByResampler` (#63, PR #136), but unweighted, with NaN propagating and
+  counted, and it needs torch. Ours weights by area, skips NaN and reports coverage.
 - `sources/chelsa.py` (and a future WorldClim converter): **stays here for now.** healpix-convert
   answered (#11, 2026-10-05): a shared core plus built-in or third-party *settings*, not one
   converter per dataset; its ERA5/CAMS/Climate DT converters are temporary and will be rebuilt on
