@@ -13,11 +13,14 @@ geodetic to authalic latitudes itself, so its cells match healpix-geo's WGS84
 cells natively. ``test_oversampled_binning_converges_to_exact_wgs84_overlap``
 checks the two agree, and that refining ``oversample`` closes the gap.
 
-Two reasons this module still bins rather than delegating. The resampler
-returns a mean per cell and nothing else, so the spread below would be lost
-(GRID4EARTH/healpix-resample#63 asks for ``std``/``var``, still open); and it
-pulls in torch, which the core path here deliberately does not require. If you
-only need the mean and already have torch, prefer the resampler: it is exact.
+Why this module bins rather than delegating. That resampler returns a mean per
+cell and nothing else, so the spread below would be lost. healpix-resample's
+``GroupByResampler`` does give ``std``, ``var`` and a sample count since
+2026.12.0 (#63, PR #136), but it counts every sample equally instead of by its
+area, one NaN makes the whole cell NaN, and its count includes NaNs, so it cannot
+state coverage. Both also pull in torch, which the core path here deliberately
+does not require. If you only need the mean and already have torch, prefer
+``OverlapConservativeResampler``: it is exact.
 
 One trap if you do. Its default ``normalization="destination"`` divides by the
 whole cell area, so a cell a regional source only partly covers comes back
@@ -150,8 +153,8 @@ def bin_to_cells(
     on the exact overlap of pixel rectangles with cells; it is what lets cells
     near or below the pixel size be filled at all, at a cost of s**2 in time and
     memory. It is an approximation of an overlap-conservative remap, not a
-    substitute for one: healpix-resample's ``OverlapConservativeResampler`` is
-    the real thing but is sphere-only (healpix-resample #64).
+    substitute for one: healpix-resample's
+    ``OverlapConservativeResampler(..., ellipsoid="WGS84")`` is the real thing.
     """
     from healpix_geo import nested
 
