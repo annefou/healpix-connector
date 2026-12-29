@@ -5,6 +5,9 @@ version may change the public API.
 
 ## Unreleased
 
+### Added
+- `cube`: occurrence counts per taxon, year and cell, stored once at the finest HEALPix level and converted on request to coarser cells or the EEA grid, with a lowest and highest count for uncertain positions.
+
 ## 0.4.0 (2026-12-29)
 
 ### Added

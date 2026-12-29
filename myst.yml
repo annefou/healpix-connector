@@ -52,6 +52,7 @@ project:
         - title: Matching and scale
           children:
             - file: docs/api/sample.md
+            - file: docs/api/cube.md
             - file: docs/api/binning.md
             - file: docs/api/resampling.md
         - title: Areas and reporting

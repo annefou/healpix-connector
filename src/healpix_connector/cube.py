@@ -1,0 +1,289 @@
+"""Species occurrence cubes: how many records per taxon, year and cell.
+
+A cube is stored once, at depth 29 by default, where a cell is about 1.2 cm wide.
+Every other grid is computed from it on request: coarser HEALPix cells with
+:meth:`Cube.at_depth`, the EEA reference grid or any other square grid with
+:meth:`Cube.on_grid`. A stored position is then within about 1 cm of the published
+one, so the conversion adds no visible error. Storing coarser cells makes the
+cube smaller and the conversion worse: at 6.4 km cells, a quarter of the counts
+land in the wrong 10 km EEA square.
+
+**A count is not abundance.** It says how many records a repository holds, which
+depends on where people looked. ``n_group``, the records of every taxon in the
+cube for the same cell and year, is a first measure of that effort. A missing row
+means nothing was recorded, not that the taxon is absent.
+
+**Uncertain positions become a range, not a guess.** The stated uncertainty of each
+record is stored with it, so each grid gets its own range:
+
+- ``n``: records whose published position is in the cell.
+- ``n_certain``: records that state an uncertainty and whose whole circle is in the cell.
+- ``n_possible``: records whose circle touches the cell, plus the records that state
+  no uncertainty and are published in it.
+- ``n_unknown``: how many of ``n`` state no uncertainty. The range says nothing
+  about them; it is not widened by an assumed value.
+
+``n_certain <= n <= n_possible`` always holds. ``n`` adds up to the records kept;
+``n_possible`` does not, because one record may be possible in several cells.
+
+A record is placed in the year of its ``eventDate``. One whose date spans two
+years, or cannot be read, is left out and counted in ``Cube.left_out``, and so is
+a record that states the taxon was absent.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import Counter
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from healpix_connector import __version__
+from healpix_connector.cells import assign_cells, footprint_cells
+from healpix_connector.conventions import (
+    ELLIPSOID,
+    INVERSE_FLATTENING,
+    MAX_DEPTH,
+    SEMI_MAJOR_AXIS_M,
+    cell_area_m2,
+)
+from healpix_connector.reporting import ReportingGrid, _to_projected
+from healpix_connector.sample import date_interval
+
+#: Refuse a range that would list more cells than this: a 300 km uncertainty
+#: covers about 7,000 cells at depth 10 and 100,000 at depth 12.
+MAX_FOOTPRINT_CELLS = 5_000_000
+
+_COUNTS = ["n", "n_certain", "n_possible", "n_unknown"]
+
+
+def _year(record) -> tuple[int | None, str | None]:
+    """The record's year, or None and why it has none."""
+    date = record.get("eventDate")
+    if date is None or not str(date).strip():
+        date = record.get("year")
+    try:
+        interval = date_interval(date)
+    except ValueError:
+        return None, "date not understood"
+    if interval is None:
+        return None, "no date"
+    first = int(interval[0].astype("datetime64[Y]").astype(int)) + 1970
+    last = int((interval[1] - np.timedelta64(1, "s")).astype("datetime64[Y]").astype(int)) + 1970
+    return (first, None) if first == last else (None, "date spans several years")
+
+
+def _uncertainty(record) -> float:
+    """The stated uncertainty in metres; NaN when none is stated."""
+    value = record.get("coordinateUncertaintyInMeters")
+    value = math.nan if value is None else float(value)
+    return value if math.isfinite(value) and value > 0 else math.nan
+
+
+@dataclass(frozen=True)
+class Cube:
+    """Occurrence counts per taxon, year and cell. Build one with :func:`build`.
+
+    ``table`` has one row per taxon, year, cell and stated uncertainty, with the
+    columns ``taxon_id``, ``year``, ``cell``, ``uncertainty_m`` (NaN when none is
+    stated) and ``n``. ``taxa`` maps each ``taxon_id`` to its name. ``left_out``
+    counts the records that are not in the cube, by reason.
+    """
+
+    depth: int
+    table: "object" = field(repr=False)  # a pandas DataFrame
+    taxa: dict = field(repr=False)
+    left_out: dict
+    provenance: dict = field(repr=False)
+
+    @property
+    def n_records(self) -> int:
+        """Number of records in the cube."""
+        return int(self.table["n"].sum())
+
+    def _positions(self) -> tuple[np.ndarray, np.ndarray]:
+        from healpix_geo import nested
+
+        lon, lat = nested.healpix_to_lonlat(self.table["cell"].to_numpy(dtype=np.uint64),
+                                            np.uint8(self.depth), ellipsoid=ELLIPSOID)
+        return np.asarray(lon), np.asarray(lat)
+
+    def _check_footprints(self, area_m2: float) -> None:
+        r = self.table["uncertainty_m"].to_numpy(dtype=float)
+        total = float(np.nansum(math.pi * r**2)) / area_m2
+        if total > MAX_FOOTPRINT_CELLS:
+            raise ValueError(
+                f"the uncertainty circles cover about {total:,.0f} cells here, more than "
+                f"{MAX_FOOTPRINT_CELLS:,}. Ask for larger cells, build the cube with "
+                "max_uncertainty_m, or pass uncertainty=False.")
+
+    def _counts(self, own: np.ndarray, footprints, name: str):
+        """Counts per taxon, year and target cell.
+
+        ``own`` is the target cell of each row; ``footprints`` is None, or for each
+        row with a stated uncertainty ``(row, cells, inside)``: the cells its circle
+        touches, and whether it touches only one.
+        """
+        import pandas as pd
+
+        t = self.table
+        n = t["n"].to_numpy()
+        unknown = t["uncertainty_m"].isna().to_numpy()
+        base = pd.DataFrame({"taxon_id": t["taxon_id"], "year": t["year"], name: own,
+                             "n": n, "n_certain": 0, "n_possible": n * unknown,
+                             "n_unknown": n * unknown})
+        parts = [base]
+        if footprints is not None and footprints:
+            rows = np.concatenate([np.full(len(c), i) for i, c, _ in footprints])
+            cells = np.concatenate([c for _, c, _ in footprints])
+            inside = np.concatenate([np.full(len(c), ok) for _, c, ok in footprints])
+            parts.append(pd.DataFrame({
+                "taxon_id": t["taxon_id"].to_numpy()[rows], "year": t["year"].to_numpy()[rows],
+                name: cells, "n": 0, "n_certain": n[rows] * inside, "n_possible": n[rows],
+                "n_unknown": 0}))
+        out = (pd.concat(parts, ignore_index=True)
+               .groupby(["taxon_id", "year", name], sort=True)[_COUNTS].sum().reset_index())
+        out.insert(1, "taxon_name", out["taxon_id"].map(self.taxa))
+        out["n_group"] = out.groupby(["year", name])["n"].transform("sum")
+        return out if footprints is not None else out.drop(columns=["n_certain", "n_possible"])
+
+    def at_depth(self, depth: int, *, uncertainty: bool = True):
+        """The counts on HEALPix cells at ``depth``, as a DataFrame.
+
+        ``n`` is the exact sum of the stored cells, since a parent is a bit shift
+        away. ``uncertainty=False`` leaves out ``n_certain`` and ``n_possible``.
+        With them, a row can have ``n`` = 0: nothing is published in that cell, but
+        a record may belong there.
+        """
+        if not 0 <= depth <= self.depth:
+            raise ValueError(f"depth must be between 0 and the stored {self.depth}, got {depth}: "
+                             "a stored cell does not say which of its children held the record")
+        own = self.table["cell"].to_numpy(dtype=np.uint64) >> np.uint64(2 * (self.depth - depth))
+        footprints = None
+        if uncertainty:
+            self._check_footprints(cell_area_m2(depth))
+            lon, lat = self._positions()
+            r = self.table["uncertainty_m"].to_numpy(dtype=float)
+            footprints = []
+            for i in np.flatnonzero(np.isfinite(r)):
+                cells = np.union1d(footprint_cells(lon[i], lat[i], r[i], depth)[0], own[i:i + 1])
+                footprints.append((i, cells, cells.size == 1))
+        return self._counts(own, footprints, "cell")
+
+    def on_grid(self, grid: ReportingGrid, *, uncertainty: bool = True):
+        """The counts on the squares of ``grid``, such as ``ReportingGrid.eea(...)``.
+
+        Returns a DataFrame with ``square``, the index in the grid, and ``code``,
+        the EEA-style cell code. Records outside the grid are not counted; compare
+        ``n.sum()`` with ``n_records`` to see how many.
+
+        An uncertainty circle is drawn in the grid's projection, enlarged by the
+        projection's largest scale factor at the record, so that ``n_certain`` is
+        never too high because of the projection.
+        """
+        lon, lat = self._positions()
+        x, y = _to_projected(grid.crs, lon, lat)
+        own = grid.index_of_projected(x, y)
+        footprints = None
+        if uncertainty:
+            res = grid.resolution_m
+            self._check_footprints(res**2)
+            r = self.table["uncertainty_m"].to_numpy(dtype=float)
+            known = np.flatnonzero(np.isfinite(r))
+            radius = r[known] * _scale(grid.crs, lon[known], lat[known], x[known], y[known])
+            u, v = (x[known] - grid.east_min) / res, (y[known] - grid.north_min) / res
+            footprints = []
+            for i, a, b, q in zip(known, u, v, radius / res):
+                col = np.arange(math.floor(a - q), math.floor(a + q) + 1)
+                row = np.arange(math.floor(b - q), math.floor(b + q) + 1)
+                C, R = np.meshgrid(col, row)
+                dx = np.maximum(np.maximum(C - a, a - C - 1), 0)
+                dy = np.maximum(np.maximum(R - b, b - R - 1), 0)
+                hit = dx**2 + dy**2 <= q**2
+                C, R = C[hit], R[hit]
+                ok = (C >= 0) & (C < grid.n_east) & (R >= 0) & (R < grid.n_north)
+                # judged before clipping: a circle reaching out of the grid is not certain
+                footprints.append((i, (R * grid.n_east + C)[ok], C.size == 1))
+        out = self._counts(own, footprints, "square")
+        out = out[out["square"] >= 0].reset_index(drop=True)
+        out.insert(4, "code", grid.cell_codes()[out["square"].to_numpy(dtype=np.int64)])
+        return out
+
+
+def _scale(crs: str, lon, lat, x, y, step_m: float = 100.0) -> np.ndarray:
+    """Largest linear scale factor of the projection at each point."""
+    if len(lon) == 0:
+        return np.zeros(0)
+    f = 1.0 / INVERSE_FLATTENING
+    a, e2 = SEMI_MAJOR_AXIS_M, 2 * f - f * f
+    s = np.sin(np.radians(lat))
+    w = np.sqrt(1 - e2 * s**2)
+    east = np.degrees(step_m / (a / w * np.cos(np.radians(lat))))
+    north = np.degrees(step_m / (a * (1 - e2) / w**3))
+    xe, ye = _to_projected(crs, lon + east, lat)
+    xn, yn = _to_projected(crs, lon, lat + north)
+    jac = np.array([[xe - x, xn - x], [ye - y, yn - y]]).transpose(2, 0, 1) / step_m
+    return np.linalg.svd(jac, compute_uv=False)[:, 0]
+
+
+def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = None,
+          provenance: dict | None = None) -> Cube:
+    """A :class:`Cube` from the records of one repository.
+
+    ``records`` is what every connector returns (``Result.records``); pass its
+    ``provenance`` too, so that the cube says where it comes from. Records of two
+    repositories are refused, because GBIF and OBIS share records and the same
+    sighting would be counted twice.
+
+    ``max_uncertainty_m`` leaves out records that state a larger uncertainty.
+    Records that state none are kept, and counted in ``n_unknown``.
+    """
+    import pandas as pd
+
+    if not 0 <= depth <= MAX_DEPTH:
+        raise ValueError(f"depth must be between 0 and {MAX_DEPTH}, got {depth}")
+    records = list(records)
+    origins = {(r.get("source"), r.get("taxonomy"), r.get("taxonomy_key")) for r in records}
+    if len(origins) > 1:
+        raise ValueError(f"records from one source and taxonomy at a time, got {sorted(map(str, origins))}")
+
+    left_out, rows, taxa = Counter(), [], {}
+    for r in records:
+        if str(r.get("occurrenceStatus") or "").strip().lower() == "absent":
+            left_out["recorded as absent"] += 1
+            continue
+        lon, lat, taxon = r.get("decimalLongitude"), r.get("decimalLatitude"), r.get("taxon_id")
+        if lon is None or lat is None or not (math.isfinite(lon) and math.isfinite(lat)):
+            left_out["no position"] += 1
+            continue
+        if taxon is None:
+            left_out["no taxon"] += 1
+            continue
+        year, why = _year(r)
+        if why:
+            left_out[why] += 1
+            continue
+        unc = _uncertainty(r)
+        if max_uncertainty_m is not None and unc > max_uncertainty_m:
+            left_out["uncertainty above the limit"] += 1
+            continue
+        taxa.setdefault(taxon, r.get("taxon_name"))
+        rows.append((taxon, year, float(lon), float(lat), unc))
+
+    t = pd.DataFrame(rows, columns=["taxon_id", "year", "lon", "lat", "uncertainty_m"])
+    t["cell"] = (assign_cells(t["lon"], t["lat"], depth) if rows else np.zeros(0)).astype(np.uint64)
+    table = (t.groupby(["taxon_id", "year", "cell", "uncertainty_m"], dropna=False, sort=True)
+             .size().rename("n").reset_index())
+    source, taxonomy, key = next(iter(origins), (None, None, None))
+    return Cube(int(depth), table, taxa, dict(left_out), {
+        **(provenance or {}),
+        "cube": {
+            "producer": f"healpix-connector {__version__}",
+            "repository": source, "taxonomy": taxonomy, "taxonomy_key": key,
+            "depth": int(depth), "ellipsoid": ELLIPSOID, "indexing_scheme": "nested",
+            "time": "year of eventDate",
+            "max_uncertainty_m": max_uncertainty_m,
+            "records_read": len(records), "records_kept": len(rows), "left_out": dict(left_out),
+        },
+    })
