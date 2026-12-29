@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 
+import numpy as np
 import pytest
 
 pd = pytest.importorskip("pandas")
@@ -111,7 +112,8 @@ def test_the_store_is_zarr_v3_and_the_array_holds_the_same_records(tmp_path):
     names = ds["taxon"].attrs["taxon_ids"]
     for name, col in (("records", "n"), ("records_certain", "n_certain"), ("records_possible", "n_possible")):
         assert int(ds[name].sum()) == d[col].sum()
-        assert (ds[name].sum(("taxon", "time")) == ds[f"{name}_total"]).all()
+        assert (ds[name].sum(("taxon", "time")) == ds[f"{name}_total"].fillna(0)).all()
+        assert not (ds[f"{name}_total"] == 0).any()
         for r in d.itertuples():
             v = ds[name].values[names.index(r.taxon_id), r.year - int(ds["year"].values[0]),
                                 list(ds["cell_ids"].values).index(r.cell)]
@@ -126,6 +128,9 @@ def test_the_metadata_follow_cf_dggs_and_eopf(tmp_path):
     found, item = root["attributes"]["stac_discovery"], json.loads((folder / "item.json").read_text())
     assert {k: v for k, v in found.items() if k != "assets"} == {k: v for k, v in item.items() if k != "assets"}
     assert {"rows/cell_ids", "counts/10/records"} <= set(root["consolidated_metadata"]["metadata"])
+    # a viewer may be given the address of the level itself, where it cannot list the arrays
+    level = json.loads((folder / "cube.zarr" / "counts" / "10" / "zarr.json").read_text())
+    assert {"cell_ids", "records"} <= set(level["consolidated_metadata"]["metadata"])
     ds = xr.open_zarr(folder / "cube.zarr", group="counts/10", decode_coords="all")
     assert ds.attrs["zarr_conventions"][0]["name"] == "dggs" and "Conventions" not in ds.attrs
     assert ds["crs"].attrs["grid_mapping_name"] == "healpix"
@@ -154,7 +159,7 @@ def test_the_counts_can_be_sampled_like_any_other_source(tmp_path):
     c = made()
     src = sample.open_source(write(tmp_path / "x", c) / "cube.zarr", "records_total", group="counts/10")
     d = c.at_depth(10)
-    assert src.depth == 10 and src.lookup("records_total", d["cell"].to_numpy()).sum() >= c.n_records
+    assert src.depth == 10 and np.nansum(src.lookup("records_total", d["cell"].unique())) == c.n_records
 
 
 def test_checksums_list_every_file(tmp_path):

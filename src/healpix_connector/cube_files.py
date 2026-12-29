@@ -96,7 +96,8 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
     repositories use both numbers and text as identifiers. The ids and names are
     attributes of ``taxon``, and CF's taxon name and identifier are coordinates. ``counts/<depth>`` holds ``records``,
     ``records_certain`` and ``records_possible`` per taxon, year and cell, one chunk
-    per taxon, and their totals per cell. Zero means that nothing was recorded.
+    per taxon, and their totals per cell. Zero, or no value in the totals, means that nothing
+    was recorded.
     ``attrs`` go on the root and the level, ``root_attrs`` on the root only.
     """
     import warnings
@@ -136,13 +137,15 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
     text = {"records": ("n", "records published in the cell"),
             "records_certain": ("n_certain", "records whose whole uncertainty circle is in the cell"),
             "records_possible": ("n_possible", "records that may belong in the cell")}
-    totals = {f"{k}_total": (total[col].to_numpy(dtype=np.int32),
+    blank = lambda v: np.where(v > 0, v, np.nan).astype(np.float32)  # empty on a map, not a coloured 0
+    totals = {f"{k}_total": (blank(total[col].to_numpy()),
                              {"long_name": f"{label}, all taxa and years", "units": "1"})
               for k, (col, label) in text.items()}
-    totals["taxa_total"] = (seen.to_numpy(dtype=np.int32),
+    totals["taxa_total"] = (blank(seen.to_numpy()),
                             {"long_name": "taxa with at least one record published in the cell", "units": "1"})
     ds = cell_dataset(total.index.to_numpy(dtype=np.uint64), depth, totals,
-                      {"comment": "Counts of records, not abundance. Zero means nothing was recorded.",
+                      {"comment": "Counts of records, not abundance. Zero, or no value in the totals, "
+                                  "means nothing was recorded.",
                        **(attrs or {})})
     first, last = int(cube.table["year"].min()), int(cube.table["year"].max())
     del ds.attrs["Conventions"]  # on the root only, as in healpix-convert, so that it cannot go stale
@@ -185,7 +188,8 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
                 a[i] = block
     with warnings.catch_warnings():  # GRID4EARTH's stores use it too: without it, HTTP opens them empty
         warnings.filterwarnings("ignore", message="Consolidated metadata is currently not part")
-        zarr.consolidate_metadata(root.store)
+        for part in (group, None):  # the level too, so that it opens on its own; the root last
+            zarr.consolidate_metadata(root.store, path=part)
     return xr.open_zarr(path, group=group, consolidated=False)
 
 
