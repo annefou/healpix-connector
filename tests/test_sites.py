@@ -198,3 +198,43 @@ def test_a_hole_smaller_than_a_cell_clips_the_interior_not_the_cover():
     assert pricked.interior.size == solid.interior.size - 1
     lo, hi = pricked.area_bounds_km2()
     assert lo < hi
+
+
+def test_the_three_sets_nest():
+    """interior is inside centre is inside covering, always.
+
+    A cell wholly inside the boundary has its centre inside it; a cell whose
+    centre is inside is at least touched by it. The bounds are useless if these
+    ever cross.
+    """
+    geom = {"type": "Polygon",
+            "coordinates": square(-4, 40, -3, 41) + square(-3.7, 40.3, -3.3, 40.7)}
+    (s,) = sites.from_geojson(collection(feature(geom)), DEPTH)
+    assert np.isin(s.interior, s.centre).all()
+    assert np.isin(s.centre, s.cell_ids).all()
+    assert s.interior.size <= s.centre.size <= s.n_cells
+
+
+def test_the_centre_set_excludes_cells_centred_in_a_hole():
+    """A cell sitting over a hole big enough to hold its centre is not owned.
+
+    This is what makes the centre set a single-owner answer: it follows the
+    geometry rather than a tie-break, so a cell centred in a hole belongs to
+    nobody, exactly as a cell centred in the sea belongs to nobody.
+    """
+    solid = {"type": "Polygon", "coordinates": square(-4, 40, -3, 41)}
+    holed = {"type": "Polygon",
+             "coordinates": square(-4, 40, -3, 41) + square(-3.6, 40.4, -3.4, 40.6)}
+    (a,) = sites.from_geojson(collection(feature(solid)), DEPTH)
+    (b,) = sites.from_geojson(collection(feature(holed)), DEPTH)
+    assert b.centre.size < a.centre.size
+    assert np.isin(b.centre, a.centre).all()
+
+
+def test_area_km2_lies_within_the_bounds():
+    """The single estimate must sit between the bounds it is an estimate of."""
+    geom = {"type": "Polygon",
+            "coordinates": square(-4, 40, -3, 41) + square(-3.7, 40.3, -3.3, 40.7)}
+    (s,) = sites.from_geojson(collection(feature(geom)), DEPTH)
+    lo, hi = s.area_bounds_km2()
+    assert lo <= s.area_km2 <= hi

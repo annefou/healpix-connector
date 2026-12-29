@@ -257,12 +257,17 @@ def test_rectangle_name_still_rejects_a_longitude_off_the_grid():
 
 # --- areas and ecoregions ------------------------------------------------
 
+# (lon, lat, ICES area, ICES ecoregion) for positions whose depth-10 cell touches
+# exactly one area and one ecoregion, so the expected value is the geometry's
+# answer and not a tie-break's. The first draft used (-3.0, 45.0), which sits on
+# the 27.8.b / 27.8.d.2 line at 3W: its cell centre falls at -3.037 and so lies in
+# 27.8.d.2, while the test expected 27.8.b -- which was only ever what the old
+# alphabetical tie-break returned. A test point on a boundary tests the tie-break.
 UNIT_POINTS = [
-    # (lon, lat, ICES area, ICES ecoregion) -- ICES's own codes for known positions.
-    (-7.5, 50.0, "27.7.g", "Celtic Seas"),
     (4.0, 56.0, "27.4.b", "Greater North Sea"),
     (35.0, 73.0, "27.1.b", "Barents Sea"),
-    (-3.0, 45.0, "27.8.b", "Bay of Biscay and the Iberian Coast"),
+    (-2.0, 45.0, "27.8.b", "Bay of Biscay and the Iberian Coast"),
+    (20.0, 57.0, "27.3.d.28.2", "Baltic Sea"),
 ]
 
 
@@ -366,16 +371,56 @@ def test_area_bounds_bracket_every_published_figure():
     assert not outside, "areas no longer bracketing their published figure: " + "; ".join(outside)
 
 
-def test_every_shipped_unit_has_both_a_covering_and_an_interior_set():
-    """Area is bounded, not guessed, so both sets must be present for every unit."""
+def test_every_shipped_unit_has_all_three_sets():
+    """Covering and interior bound the area; centre decides which unit owns a cell."""
     for kind_of_unit, expected in (("areas", 66), ("ecoregions", 17)):
-        table = ices._unit_table(kind_of_unit, 10)
+        table = _unit_table = ices._unit_table(kind_of_unit, 10)
+        for kind in ("covering", "interior", "centre"):
+            codes = {c for c, k in table if k == kind}
+            assert len(codes) >= expected - 2, (
+                f"{kind_of_unit}: only {len(codes)} of {expected} have a {kind} set"
+            )
         covering = {c for c, k in table if k == "covering"}
-        interior = {c for c, k in table if k == "interior"}
         assert len(covering) == expected, f"{kind_of_unit}: {len(covering)} covering sets"
-        assert interior <= covering, f"{kind_of_unit}: an interior set with no covering set"
-        # A unit small enough to have no wholly-interior cell is possible but should
-        # be rare; flag it rather than assert it away.
-        assert len(interior) >= expected - 2, (
-            f"{kind_of_unit}: only {len(interior)} of {expected} have interior cells"
-        )
+
+
+def test_the_assignment_does_not_simply_follow_the_alphabet():
+    """Guards the bug this replaced: ties broken by sort order.
+
+    The lookup used to take the first covering unit in sort order. Every one of
+    the 223 cells where we disagreed with the ecoregion EMODnet ships was a cell
+    touching two ecoregions where ours sorted first, and in 88% of them the
+    cell's centre was in EMODnet's unit. A cell's centre lies in exactly one
+    non-overlapping unit, so the centre set needs no tie-break at all.
+
+    So: find cells that touch two ecoregions, and require that at least some are
+    assigned to the one that sorts *later*. Under the old rule that number is
+    zero by construction.
+    """
+    depth = 10
+    # A grid rather than a transect: a line can miss every shared boundary, and two
+    # chosen by hand did -- both found cells touching one ecoregion and none
+    # touching two, so the test passed on nothing at all.
+    glon, glat = np.meshgrid(np.linspace(-14.0, 12.0, 90), np.linspace(44.0, 62.0, 90))
+    cells = np.unique(np.asarray(
+        nested.lonlat_to_healpix(glon.ravel(), glat.ravel(),
+                                 np.uint8(depth), ellipsoid=ELLIPSOID),
+        dtype="uint64"))
+
+    assigned = ices.cells_to_ecoregions(cells, depth)
+    touching = ices.units_touching(cells, depth, "ecoregions")
+
+    later = 0
+    shared = 0
+    for name, units in zip(assigned, touching):
+        if len(units) < 2 or not name:
+            continue
+        shared += 1
+        if name != sorted(units)[0]:
+            later += 1
+
+    assert shared >= 20, f"only {shared} shared-boundary cells found; too few to tell"
+    assert later >= shared // 4, (
+        f"all {shared} shared-boundary cells went to the alphabetically first unit, "
+        "which is what the old tie-break did"
+    )

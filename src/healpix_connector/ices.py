@@ -307,14 +307,19 @@ def _in_ranges(at29: np.ndarray, starts: np.ndarray, ends: np.ndarray) -> np.nda
 
 
 def _cells_to_units(cell_ids, depth: int, kind_of_unit: str, boundary_depth: int = 10):
-    """One unit per cell: interior decides, and a boundary cell falls back to cover.
+    """The one unit each cell belongs to, by whose boundary contains its centre.
 
-    Interior membership is unique, because interiors of units that do not overlap
-    cannot share a cell. Covering membership is not: on a shared boundary a cell
-    belongs to both neighbours, and about one cell in twenty is a boundary cell at
-    depth 10. Those are resolved by taking the first code in sort order, which is
-    arbitrary but deterministic; :func:`units_touching` reports all of them, and is
-    the honest answer where the boundary matters.
+    A cell's centre lies in exactly one of a set of units that do not overlap, so
+    this needs no tie-break and no arbitrary rule. That matters: the lookup used
+    to take the first covering unit in sort order, which is deterministic and
+    almost always wrong where it applies. Every one of the 223 cells where we
+    disagreed with the ecoregion EMODnet ships was a cell touching two ecoregions
+    where ours happened to sort first -- Celtic Seas before Greater North Sea,
+    Barents Sea before Norwegean Sea -- and in 88% of them the cell's centre was
+    in EMODnet's unit, not ours.
+
+    A boundary cell still belongs to both its neighbours in every sense except
+    this one; :func:`units_touching` is the answer where that matters.
     """
     table = _unit_table(kind_of_unit, boundary_depth)
     cells = np.asarray(cell_ids, dtype="uint64")
@@ -327,14 +332,13 @@ def _cells_to_units(cell_ids, depth: int, kind_of_unit: str, boundary_depth: int
     out = np.full(cells.size, "", dtype=object)
     unset = np.ones(cells.size, dtype=bool)
 
-    for kind in ("interior", "covering"):
-        for code in sorted({c for c, k in table if k == kind}):
-            if not unset.any():
-                break
-            starts, ends = table[(code, kind)]
-            hit = unset & _in_ranges(at29, starts, ends)
-            out[hit] = code
-            unset &= ~hit
+    for code in sorted({c for c, k in table if k == "centre"}):
+        if not unset.any():
+            break
+        starts, ends = table[(code, "centre")]
+        hit = unset & _in_ranges(at29, starts, ends)
+        out[hit] = code
+        unset &= ~hit
     return out.astype(str)
 
 
