@@ -105,6 +105,23 @@ biodiversity extension" (shared Claude Doc; ask Anne for the link).
 - healpix-convert pulls `torch`; the CUDA wheels do not fit on a normal working disk, so the
   `climatedt` feature pins the CPU wheel via the PyTorch CPU index.
 - GBIF answers 429 to bursts; `_get` retries on 429 and 5xx, honouring `Retry-After`.
+- Polygon holes, measured against ICES's published areas 2026-12-29. Two rules that look
+  like details and are not. **Holes belong to the geometry, not to their part**: ICES area
+  27.1.b arrives as 151 parts whose shells total 1,654,007 km2 and whose inner rings total
+  106,669 km2, Novaya Zemlya and Franz Josef Land being filed under parts whose own shells
+  come to 12 km2 between them. Subtracting per part leaves the islands in. **Touched is not
+  contained**: drop only cells a hole *contains* from the covering set, and cells a hole
+  *touches* from the interior set. At depth 10 a cell is 41 km2, so the other way an islet of
+  0.5 km2 takes all of it, and 27.3.d.29's 9,654 holes gave 29,267-36,442 km2 against a true
+  47,083. Both bugs were in `sites`, so Natura 2000 and EUNIS were affected too, and both
+  showed up as bounds on the wrong side of a published figure rather than as an exception.
+- ICES's own ecoregion layer spells it **"Norwegean Sea"**. A join on the name silently drops
+  every c-square in it (961 of 34,038 in `examples/ices_fishing_intensity.py`) and raises
+  nothing. ICES's published `Area_km2` is otherwise reliable: a signed shoelace in
+  (lon, authalic_sin(lat)) reproduces it to 1.0000 for every area checked.
+- ICES reference layers refuse bulk geometry: `f=geojson` over a whole layer answers HTTP 500
+  and Esri JSON answers zero features, because one ecoregion is 7.3 MB, 2,152 rings and
+  178,098 points. Fetch one feature at a time; `maxRecordCount` is 2,000.
 - OBIS (measured 2026-09-22): `size` caps at 10,000 (10,001 -> HTTP 400); `after` cursor
   paging works; `fields=` trims the 68-field record; `/statistics` returns records, species,
   taxa, datasets and yearrange for a region without paging. Positional uncertainty is
