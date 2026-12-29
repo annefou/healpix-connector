@@ -1,4 +1,4 @@
-"""The committed API reference matches the code, and covers all of it."""
+"""The API reference, generated when the site is built, covers all of the code."""
 
 import ast
 import importlib.util
@@ -10,10 +10,10 @@ docs = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(docs)
 
 
-def test_committed_pages_match_the_docstrings():
-    stale = [n for n, text in docs.pages().items()
-             if not (docs.OUT / n).exists() or (docs.OUT / n).read_text() != text]
-    assert not stale, f"run `python scripts/build_api_docs.py`: {stale}"
+def test_every_generated_page_is_in_the_site_contents():
+    toc = (ROOT / "myst.yml").read_text()
+    missing = [n for n in docs.pages() if f"file: docs/api/{n}" not in toc]
+    assert not missing, f"add to the toc in myst.yml: {missing}"
 
 
 def test_every_module_has_a_page():

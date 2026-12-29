@@ -100,8 +100,8 @@ taxonomy WoRMS, datasets 10, retrieved 2026-12-26
 
 ## Tutorials
 
-Rendered at **<https://annefou.github.io/healpix-connector/>**, with the
-[API reference](docs/api/index.md).
+Rendered at **<https://annefou.github.io/healpix-connector/>**, with an
+API reference generated from the code.
 
 `notebooks/` teaches the library, one short notebook at a time, each needing nothing but a
 network connection. Start with

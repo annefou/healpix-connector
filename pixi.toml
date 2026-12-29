@@ -69,10 +69,14 @@ notebooks = "jupytext --to ipynb --execute notebooks/0*.py"
 # against OBIS and CHELSA inside CI, where either being down would fail a build
 # that has nothing to do with them.
 mystmd = ">=1.3"
+# Runs scripts/build_api_docs.py, which needs only the standard library.
+python = ">=3.11,<3.14"
 
 [feature.docs.tasks]
-docs = "myst build --html"
-docs-serve = "myst start"
+# The API reference is generated from the docstrings on every build, never committed.
+api-docs = "python scripts/build_api_docs.py"
+docs = { cmd = "myst build --html", depends-on = ["api-docs"] }
+docs-serve = { cmd = "myst start", depends-on = ["api-docs"] }
 
 [feature.connectivity.dependencies]
 # Criterion 3 of doi:10.1016/j.envsoft.2021.105210: flows across the land-sea

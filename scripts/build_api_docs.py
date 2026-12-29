@@ -2,10 +2,10 @@
 
 The docstrings are the source of truth. The source is parsed, never imported, so
 this needs only the standard library: no optional dependency has to be installed
-for its module to be documented. ``tests/test_api_docs.py`` fails when the
-committed pages no longer match the code.
+for its module to be documented. The pages are not committed: every build of the
+site runs this first.
 
-    python scripts/build_api_docs.py
+    pixi run -e docs docs
 """
 
 from __future__ import annotations
