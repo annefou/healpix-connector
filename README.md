@@ -36,7 +36,7 @@ pip install "healpix-connector[biodiversity] @ git+https://github.com/annefou/he
 Combine extras with a comma: `[biodiversity,convert]`. On Linux, `convert` installs the GPU build of
 PyTorch, which takes several GB. If you have no GPU, install the smaller CPU build first:
 `pip install torch --index-url https://download.pytorch.org/whl/cpu`. To install a release, add its tag to the
-address, for example `@v0.4.0`.
+address, for example `@v0.5.0`.
 
 To get the exact versions we test with, use [pixi](https://pixi.sh) from a clone of the repository:
 
@@ -72,6 +72,10 @@ Climate DT also needs a DestinE account and the `climatedt` pixi environment.
   dataset once per grid it is asked for: the EEA reference grid (ETRS89-LAEA) at 1, 10 and
   100 km, UTM, and ICES statistical rectangles. Agreement with aggregating the source directly
   is 0.001 degC at 10 km, on 2,016 squares.
+- **Species cubes.** Count records per species, year and cell, store the cube once at the finest
+  HEALPix level, and compute coarser cells or the EEA grid from it on request, with a lowest and
+  highest count where positions are uncertain. Saved as Zarr v3 with its source datasets,
+  licence, STAC item and RO-Crate. Counts are records, not abundance.
 - **Regions, classes and scale.** A region becomes a set of cells with its area bracketed rather
   than guessed; a categorical layer reduces to the share of each cell's area per class, not a
   majority vote, so minority habitats survive; and a store coarsens by the NESTED parent
@@ -178,7 +182,7 @@ Changes between versions are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22904850.svg)](https://doi.org/10.5281/zenodo.22904850)
 
-Cite the **version you used**. Every result carries it as `producer` (e.g. `"healpix-connector 0.4.0"`) in its provenance.
+Cite the **version you used**. Every result carries it as `producer` (e.g. `"healpix-connector 0.5.0"`) in its provenance.
 
 > Fouilloux, A., & LifeWatch ERIC (2026). *healpix-connector: connect existing data repositories to the HEALPix grid, with declared support, valid time and uncertainty* (Version 0.4.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25767325
 
