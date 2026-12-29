@@ -12,5 +12,6 @@ build/
 dist/
 examples/results/*_store/
 
-# MyST build output (pixi run -e docs docs)
+# MyST build output (pixi run -e docs docs), and the API pages it generates
 _build/
+/docs/api/

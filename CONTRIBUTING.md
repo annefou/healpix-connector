@@ -39,8 +39,9 @@ tests need a larger environment: `pixi run -e climatedt test`.
 2. Work on a branch and open a pull request against `main`.
 3. Add a test. Where a published value exists, test against it rather than against
    this package's own output.
-4. If you changed a docstring, run `python scripts/build_api_docs.py`. If you changed
-   a tutorial, edit its `.py` file and run `pixi run -e notebooks notebooks`.
+4. Give anything public a docstring: the API reference is generated from them when the
+   site is built (`pixi run -e docs docs` to see it). If you changed a tutorial, edit its
+   `.py` file and run `pixi run -e notebooks notebooks`.
 5. Add a line to `CHANGELOG.md` under *Unreleased*.
 6. If you used an AI assistant, say so in the pull request, with its name and version.
 
