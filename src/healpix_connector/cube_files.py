@@ -2,15 +2,21 @@
 
 The folder holds the counts themselves and everything needed to understand them:
 
-- ``counts.csv.gz``: the stored cube, one row per taxon, year, cell and stated
-  uncertainty. :func:`read` gives the :class:`~healpix_connector.cube.Cube` back.
-- ``map.zarr``: totals per cell at a coarser depth, as DGGS-Zarr, for viewers.
+- ``cube.zarr``: the cube, as one Zarr v3 store with two groups. ``rows`` is the
+  stored cube, one row per taxon, year, cell and stated uncertainty; :func:`read`
+  gives the :class:`~healpix_connector.cube.Cube` back. ``counts/10`` is the same
+  records as taxon x year x cell at a coarser depth, to combine with other HEALPix
+  data and to show on a map. The metadata follow the GRID4EARTH stores: CF-1.13
+  with its HEALPix grid mapping, the DGGS Zarr convention on the level, and EOPF's
+  ``stac_discovery`` (a STAC item) on the root.
+- ``counts.parquet``: on request, the rows as GeoParquet, for QGIS or DuckDB.
 - ``recipe.json``: what was asked, so the cube can be built again.
 - ``datasets.csv``: the source datasets, with their licence and citation.
 - ``item.json``: a STAC item, for a catalogue.
 - ``ro-crate-metadata.json``: a Process Run Crate, saying what was run, with which
   version, by whom, when, on which data and with what result.
 - ``README.md``: the same, for a person.
+- ``checksums.txt``: the SHA-256 of every file, for ``sha256sum -c``.
 
 Nothing is uploaded. A folder is never overwritten: a rebuilt cube is a new
 version, because the repositories change and the counts with them.
@@ -18,7 +24,6 @@ version, because the repositories change and the counts with them.
 
 from __future__ import annotations
 
-import gzip
 import hashlib
 import json
 import re
@@ -29,7 +34,7 @@ import numpy as np
 
 from healpix_connector import __version__
 from healpix_connector.cube import Cube
-from healpix_connector.dggs_zarr import cell_dataset, raster_bands
+from healpix_connector.dggs_zarr import CF_CONVENTIONS, cell_dataset, cf_grid_mapping_attrs, raster_bands
 
 URL = "https://github.com/annefou/healpix-connector"
 PROCESS_RUN = "https://w3id.org/ro/wfrun/process/0.6"
@@ -76,20 +81,112 @@ def combined_licence(datasets: list[dict]) -> str:
     return max((licence_id(d["license"]) for d in datasets), key=order.index)
 
 
-def map_dataset(cube: Cube, depth: int = 10):
-    """Totals per cell over every taxon and year, as a DGGS dataset for viewers."""
-    t = cube.at_depth(depth)
-    seen = t[t["n"] > 0].groupby("cell")["taxon_id"].nunique()
-    g = t.groupby("cell")[["n", "n_certain", "n_possible"]].sum()
+def _chunks(v):
+    """Shuffled Zstandard: a standard Zarr v3 codec, so that every reader has it."""
+    from zarr.codecs import BloscCodec
+
+    return BloscCodec(cname="zstd", clevel=9, shuffle="shuffle", typesize=v.dtype.itemsize)
+
+
+def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
+               root_attrs: dict | None = None):
+    """The cube as one Zarr v3 store, and the DGGS dataset written in ``counts/<depth>``.
+
+    ``rows`` holds one array per column, sorted by cell. Taxa are numbered, because
+    repositories use both numbers and text as identifiers. The ids and names are
+    attributes of ``taxon``, and CF's taxon name and identifier are coordinates. ``counts/<depth>`` holds ``records``,
+    ``records_certain`` and ``records_possible`` per taxon, year and cell, one chunk
+    per taxon, and their totals per cell. Zero means that nothing was recorded.
+    ``attrs`` go on the root and the level, ``root_attrs`` on the root only.
+    """
+    import warnings
+
+    import xarray as xr
+    import zarr
+
+    ids = sorted(cube.taxa)
+    number = {k: i for i, k in enumerate(ids)}
+    names = {"long_name": "taxon, numbered", "taxon_ids": [k.item() if hasattr(k, "item") else k for k in ids],
+             "taxon_names": [cube.taxa[k] for k in ids]}
+    # CF section 6.1.2; an LSID only where the taxonomy issues one
+    taxa = {"taxon_name": ("taxon", np.array([cube.taxa[k] or "" for k in ids], dtype=object),
+                           {"standard_name": "biological_taxon_name"})}
+    if cube.provenance["cube"]["taxonomy"] == "WoRMS":
+        taxa["taxon_lsid"] = ("taxon", np.array([f"urn:lsid:marinespecies.org:taxname:{k}" for k in ids], dtype=object),
+                              {"standard_name": "biological_taxon_lsid"})
+
+    order = np.argsort(cube.table["cell"].to_numpy(), kind="stable")
+    t = cube.table.iloc[order]
+    columns = {
+        "taxon": (t["taxon_id"].map(number).to_numpy(dtype=np.int32), names),
+        "year": (t["year"].to_numpy(dtype=np.int32), {"long_name": "year of the event"}),
+        "cell_ids": (t["cell"].to_numpy(dtype=np.uint64), {"standard_name": "healpix_index", "units": "1"}),
+        "uncertainty_m": (t["uncertainty_m"].to_numpy(dtype=np.float64),
+                          {"long_name": "stated uncertainty of the position; NaN if none is stated", "units": "m"}),
+        "n": (t["n"].to_numpy(dtype=np.int32), {"long_name": "number of records", "units": "1"}),
+    }
+    rows = xr.Dataset({k: (("rows",), v, {**a, "grid_mapping": "crs"} if k in ("n", "uncertainty_m") else a)
+                       for k, (v, a) in columns.items()})
+    # no ``dggs`` declaration here: that convention is for one value per cell
+    rows["crs"] = ((), np.int8(0), cf_grid_mapping_attrs(cube.depth))
+
+    d = cube.at_depth(depth)
+    total = d.groupby("cell")[["n", "n_certain", "n_possible"]].sum()
+    seen = d[d["n"] > 0].groupby("cell")["taxon_id"].nunique().reindex(total.index, fill_value=0)
     text = {"records": ("n", "records published in the cell"),
             "records_certain": ("n_certain", "records whose whole uncertainty circle is in the cell"),
             "records_possible": ("n_possible", "records that may belong in the cell")}
-    variables = {name: (g[col].to_numpy(dtype=np.int32), {"long_name": label, "units": "1"})
-                 for name, (col, label) in text.items()}
-    variables["taxa"] = (seen.reindex(g.index, fill_value=0).to_numpy(dtype=np.int32),
-                         {"long_name": "taxa with at least one record published in the cell", "units": "1"})
-    return cell_dataset(g.index.to_numpy(dtype=np.uint64), depth, variables,
-                        {"comment": "Counts of records, not abundance. No value means nothing was recorded."})
+    totals = {f"{k}_total": (total[col].to_numpy(dtype=np.int32),
+                             {"long_name": f"{label}, all taxa and years", "units": "1"})
+              for k, (col, label) in text.items()}
+    totals["taxa_total"] = (seen.to_numpy(dtype=np.int32),
+                            {"long_name": "taxa with at least one record published in the cell", "units": "1"})
+    ds = cell_dataset(total.index.to_numpy(dtype=np.uint64), depth, totals,
+                      {"comment": "Counts of records, not abundance. Zero means nothing was recorded.",
+                       **(attrs or {})})
+    first, last = int(cube.table["year"].min()), int(cube.table["year"].max())
+    del ds.attrs["Conventions"]  # on the root only, as in healpix-convert, so that it cannot go stale
+    # CF time: each year from its first day to the first day of the next, which is excluded
+    starts = np.arange(first, last + 2).astype(str).astype("datetime64[Y]").astype("datetime64[ns]")
+    ds = ds.assign_coords(
+        taxon=("taxon", np.arange(len(ids), dtype=np.int32), names), **taxa,
+        time=("time", starts[:-1], {"standard_name": "time", "bounds": "time_bnds"}),
+        year=("time", np.arange(first, last + 1, dtype=np.int32), {"long_name": "year of the event"}))
+    ds["time_bnds"] = (("time", "bnds"), np.stack([starts[:-1], starts[1:]], axis=1))
+
+    group = f"counts/{depth}"
+    head = {"Conventions": CF_CONVENTIONS, **(root_attrs or {}), **(attrs or {}), "cube": {"depth": cube.depth, "left_out": cube.left_out},
+            "provenance": cube.provenance}
+    xr.Dataset(attrs=head).to_zarr(path, mode="w-", zarr_format=3, consolidated=False)
+    for name, part in (("rows", rows), (group, ds)):
+        encoding = {k: {"compressors": [_chunks(v)], "chunks": v.shape}
+                    for k, v in part.variables.items() if v.ndim and v.dtype != object}
+        if "time" in part:
+            for k in ("time", "time_bnds"):
+                encoding[k].update(units="days since 1970-01-01", calendar="standard", dtype="int64")
+        part.to_zarr(path, group=name, mode="a", zarr_format=3, consolidated=False, encoding=encoding)
+
+    root = zarr.open_group(path, mode="a", zarr_format=3, use_consolidated=False)
+    shape = (len(ids), last - first + 1, len(total))
+    at = (d["taxon_id"].map(number).to_numpy(), d["year"].to_numpy() - first,
+          np.searchsorted(ds["cell_ids"].values, d["cell"].to_numpy(dtype=np.uint64)))
+    for k, (col, label) in text.items():
+        a = root[group].create_array(
+            k, shape=shape, chunks=(1, *shape[1:]), dtype=np.int32, fill_value=0,
+            compressors=[_chunks(np.empty(0, np.int32))], dimension_names=("taxon", "time", "cells"),
+            attributes={"long_name": label, "units": "1", "grid_mapping": "crs",
+                        "coordinates": " ".join(["cell_ids", "year", *taxa])})
+        values = d[col].to_numpy(dtype=np.int32)
+        for i in range(shape[0]):  # one taxon at a time: the whole array may not fit in memory
+            mine = at[0] == i
+            if values[mine].any():
+                block = np.zeros(shape[1:], dtype=np.int32)
+                block[at[1][mine], at[2][mine]] = values[mine]
+                a[i] = block
+    with warnings.catch_warnings():  # GRID4EARTH's stores use it too: without it, HTTP opens them empty
+        warnings.filterwarnings("ignore", message="Consolidated metadata is currently not part")
+        zarr.consolidate_metadata(root.store)
+    return xr.open_zarr(path, group=group, consolidated=False)
 
 
 def _sha256(path: Path) -> str:
@@ -108,7 +205,7 @@ def _source_url(d: dict) -> str:
 
 def write(cube: Cube, folder, *, name: str, version: str, title: str, description: str,
           recipe: dict, datasets: list[dict], creator: dict, started: str, ended: str,
-          bbox=None, map_depth: int = 10, base_url: str | None = None,
+          bbox=None, map_depth: int = 10, geoparquet: bool = False, base_url: str | None = None,
           software_version: str = __version__) -> Path:
     """Write ``cube`` to a new ``folder`` and return its path.
 
@@ -118,6 +215,7 @@ def write(cube: Cube, folder, *, name: str, version: str, title: str, descriptio
     :func:`combined_licence`. ``creator`` has a ``name`` and an ``orcid`` URL.
     ``started`` and ``ended`` are ISO 8601 times with a time zone.
 
+    ``geoparquet`` adds ``counts.parquet``, which needs pyarrow.
     ``base_url`` is where the folder will be served, if that is known; without it
     the STAC item uses relative links. ``software_version`` should say more than
     the release when the code is not a release.
@@ -130,14 +228,6 @@ def write(cube: Cube, folder, *, name: str, version: str, title: str, descriptio
     folder = Path(folder)
     folder.mkdir(parents=True)  # refuses an existing folder: versions are never overwritten
 
-    table = cube.table.copy()
-    table.insert(1, "taxon_name", table["taxon_id"].map(cube.taxa))
-    with open(folder / "counts.csv.gz", "wb") as f, gzip.GzipFile("", "wb", fileobj=f, mtime=0) as z:
-        z.write(table.to_csv(index=False, lineterminator="\n").encode())  # same cube, same bytes
-
-    ds = map_dataset(cube, map_depth)
-    ds.attrs.update(title=title, license=licence)
-    ds.to_zarr(folder / "map.zarr", mode="w-", zarr_format=3, consolidated=True)
 
     _json(folder / "recipe.json", {"name": name, "version": version, "recipe": recipe,
                                    "provenance": cube.provenance})
@@ -153,30 +243,83 @@ def write(cube: Cube, folder, *, name: str, version: str, title: str, descriptio
         lon, lat = cube._positions()
         bbox = [float(lon.min()), float(lat.min()), float(lon.max()), float(lat.max())]
     bbox = [float(v) for v in bbox]
+    item = _stac_item(cube, title, description, name, version, licence, datasets, creator, ended,
+                      years, bbox, software_version)
+    ds = write_zarr(cube, folder / "cube.zarr", depth=map_depth,
+                    attrs={"title": title, "license": licence, "version": version},
+                    root_attrs={"stac_discovery": {**item, "assets": {}}})
+    if geoparquet:
+        write_geoparquet(cube, folder / "counts.parquet")
     _readme(folder, cube, title, description, name, version, licence, datasets, creator, ended,
             years, map_depth, software_version)
-    _stac(folder, cube, ds, title, description, name, version, licence, datasets, creator, ended,
-          years, bbox, base_url, software_version)
+    _json(folder / "item.json", {**item, "assets": _assets(folder, ds, base_url)})
     _crate(folder, title, description, name, version, licence, datasets, creator, started, ended,
            software_version)
+    files = sorted(p for p in folder.rglob("*") if p.is_file())
+    (folder / "checksums.txt").write_text(
+        "".join(f"{_sha256(p)}  {p.relative_to(folder).as_posix()}\n" for p in files), encoding="utf-8")
     return folder
 
 
-def read(folder) -> Cube:
-    """The :class:`~healpix_connector.cube.Cube` stored in a folder made by :func:`write`."""
-    import pandas as pd
+def write_geoparquet(cube: Cube, path) -> None:
+    """The stored cube as one GeoParquet 1.1 file, sorted by cell.
 
-    folder = Path(folder)
-    provenance = json.loads((folder / "recipe.json").read_text(encoding="utf-8"))["provenance"]
-    t = pd.read_csv(folder / "counts.csv.gz", dtype={"cell": np.uint64, "uncertainty_m": float},
-                    keep_default_na=False, na_values={"uncertainty_m": [""]})
-    taxa = dict(zip(t["taxon_id"], t["taxon_name"]))
-    made = provenance["cube"]
-    return Cube(made["depth"], t.drop(columns="taxon_name"), taxa, made["left_out"], provenance)
+    ``geometry`` is the centre of the cell, in longitude and latitude (WGS84). The
+    ``cell`` column stays the reference: the point is only there for other tools.
+    Nearby cells have nearby numbers, so a reader can skip the parts it does not need.
+    """
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    lon, lat = cube._positions()
+    order = np.argsort(cube.table["cell"].to_numpy(), kind="stable")
+    t, lon, lat = cube.table.iloc[order], lon[order], lat[order]
+    # well-known binary for a point: byte order, geometry type 1, x, y
+    wkb = np.empty(len(t), dtype=[("order", "u1"), ("type", "<u4"), ("x", "<f8"), ("y", "<f8")])
+    wkb["order"], wkb["type"], wkb["x"], wkb["y"] = 1, 1, lon, lat
+    table = pa.table({
+        "taxon_id": pa.array(t["taxon_id"].to_numpy()),
+        "taxon_name": pa.array([cube.taxa.get(k) for k in t["taxon_id"]], pa.string()),
+        "year": pa.array(t["year"].to_numpy(), pa.int32()),
+        # every HEALPix number fits a signed integer, which more tools read exactly
+        "cell": pa.array(t["cell"].to_numpy().astype(np.int64)),
+        "uncertainty_m": pa.array(t["uncertainty_m"].to_numpy(dtype=float), from_pandas=True),
+        "n": pa.array(t["n"].to_numpy(), pa.int32()),
+        "geometry": pa.array([w.tobytes() for w in wkb], pa.binary()),
+    })
+    geo = {"version": "1.1.0", "primary_column": "geometry", "columns": {"geometry": {
+        # without a "crs", the specification says longitude and latitude on WGS84
+        "encoding": "WKB", "geometry_types": ["Point"],
+        "bbox": [float(v) for v in (lon.min(), lat.min(), lon.max(), lat.max())]}}}
+    healpix = {"depth": cube.depth, "indexing_scheme": "nested", "ellipsoid": "WGS84", "column": "cell"}
+    table = table.replace_schema_metadata({"geo": json.dumps(geo), "healpix": json.dumps(healpix)})
+    pq.write_table(table, path, compression="zstd", row_group_size=100_000)
+
+
+def read(path) -> Cube:
+    """The :class:`~healpix_connector.cube.Cube` in a folder made by :func:`write`.
+
+    ``path`` is the folder, or the ``cube.zarr`` in it, on disk or at a web address.
+    """
+    import pandas as pd
+    import zarr
+
+    path = str(path).rstrip("/")
+    root = zarr.open_group(path if path.endswith(".zarr") else f"{path}/cube.zarr", mode="r")
+    rows, about = root["rows"], root.attrs["cube"]
+    names = rows["taxon"].attrs
+    ids = names["taxon_ids"]
+    t = pd.DataFrame({"taxon_id": pd.Series(ids)[rows["taxon"][:]].to_numpy(), "year": rows["year"][:],
+                      "cell": rows["cell_ids"][:], "uncertainty_m": rows["uncertainty_m"][:], "n": rows["n"][:]})
+    t = t.sort_values(["taxon_id", "year", "cell", "uncertainty_m"], ignore_index=True)
+    return Cube(about["depth"], t, dict(zip(ids, names["taxon_names"])), about["left_out"],
+                root.attrs["provenance"])
 
 
 def _readme(folder, cube, title, description, name, version, licence, datasets, creator, ended,
             years, map_depth, software_version):
+    parquet = ("| `counts.parquet` | The rows as GeoParquet, with a point per cell: opens in QGIS or DuckDB |\n"
+               if (folder / "counts.parquet").exists() else "")
     left = ", ".join(f"{v:,} ({k})" for k, v in cube.left_out.items()) or "none"
     (folder / "README.md").write_text(f"""# {title}
 
@@ -195,26 +338,39 @@ people looked. No row means nothing was recorded, not that the taxon is absent.
 
 | File | Content |
 | --- | --- |
-| `counts.csv.gz` | The cube |
-| `map.zarr` | Totals per HEALPix cell at depth {map_depth}, for maps |
-| `datasets.csv` | The source datasets. Credit them when you use the cube |
+| `cube.zarr` | The cube, as Zarr v3 |
+{parquet}| `datasets.csv` | The source datasets. Credit them when you use the cube |
 | `recipe.json` | What was asked, and when the records were read |
 | `item.json` | STAC item |
 | `ro-crate-metadata.json` | How the cube was made (RO-Crate, Process Run Crate) |
+| `checksums.txt` | SHA-256 of every file: `sha256sum -c checksums.txt` |
 
-## Columns of `counts.csv.gz`
+## Inside `cube.zarr`
 
-| Column | Meaning |
+The metadata follow CF-1.13, the DGGS Zarr convention and EOPF (`stac_discovery`).
+
+`counts/{map_depth}` holds the records per taxon, year and HEALPix cell at depth {map_depth}, to
+combine with other HEALPix data: `records` (as published), `records_certain` (the lowest
+count) and `records_possible` (the highest, given the stated uncertainties). The variables
+ending in `_total` add up all taxa and years, for maps.
+
+`rows` holds the full cube, one value per row in each array:
+
+| Array | Meaning |
 | --- | --- |
-| `taxon_id`, `taxon_name` | As given by the repository ({cube.provenance['cube']['taxonomy']}) |
+| `taxon` | Taxon number. Its attributes `taxon_ids` and `taxon_names` give the {cube.provenance['cube']['taxonomy']} ids and names |
 | `year` | Year of the event, not of publication |
-| `cell` | HEALPix cell at depth {cube.depth}, NESTED, WGS84 |
-| `uncertainty_m` | Stated uncertainty of the position in metres; empty if none is stated |
+| `cell_ids` | HEALPix cell at depth {cube.depth}, NESTED, WGS84 |
+| `uncertainty_m` | Stated uncertainty of the position in metres; NaN if none is stated |
 | `n` | Number of records |
 
-## Use it on another grid
+## Use it
 
 ```python
+import xarray as xr
+
+xr.open_zarr("cube.zarr", group="counts/{map_depth}")          # taxon, time and cell
+
 from healpix_connector import cube_files
 from healpix_connector.reporting import ReportingGrid
 
@@ -235,14 +391,31 @@ def _asset(folder, file, media, title, roles, base_url):
     return asset
 
 
-def _stac(folder, cube, ds, title, description, name, version, licence, datasets, creator, ended,
-          years, bbox, base_url, software_version):
-    w, s, e, n = bbox
+def _assets(folder, ds, base_url):
     a = lambda *args: _asset(folder, *args, base_url)
-    zarr = a("map.zarr", "application/vnd.zarr; version=3", "Totals per cell, for maps", ["data", "visual"])
-    zarr["raster:bands"] = raster_bands(ds)
-    _json(folder / "item.json", {
-        "type": "Feature", "stac_version": "1.0.0",
+    zarr = a("cube.zarr", "application/vnd.zarr; version=3", "Counts per taxon, year and cell", ["data"])
+    level = a(f"cube.zarr/counts/{ds.attrs['dggs']['refinement_level']}", "application/vnd.zarr; version=3",
+              "The same counts on coarser cells, with totals for maps", ["data", "visual"])
+    level["raster:bands"] = raster_bands(ds[sorted(ds.data_vars)])  # not in the order files are listed
+    extra = {}
+    if (folder / "counts.parquet").exists():
+        extra["geoparquet"] = a("counts.parquet", "application/vnd.apache.parquet",
+                                "Counts per taxon, year and cell, as GeoParquet", ["data"])
+    return {
+        "cube": zarr, "map": level, **extra,
+        "datasets": a("datasets.csv", "text/csv", "Source datasets and licences", ["metadata"]),
+        "recipe": a("recipe.json", "application/json", "Recipe and provenance", ["metadata"]),
+        "readme": a("README.md", "text/markdown", "Description", ["metadata"]),
+        "crate": {k: v for k, v in a("ro-crate-metadata.json", "application/ld+json", "How it was made",
+                                     ["metadata"]).items() if not k.startswith("file:")},
+    }
+
+
+def _stac_item(cube, title, description, name, version, licence, datasets, creator, ended,
+               years, bbox, software_version):
+    w, s, e, n = bbox
+    return {
+        "type": "Feature", "stac_version": "1.1.0",
         "stac_extensions": ["https://stac-extensions.github.io/file/v2.1.0/schema.json",
                             "https://stac-extensions.github.io/processing/v1.2.0/schema.json",
                             "https://stac-extensions.github.io/raster/v1.1.0/schema.json"],
@@ -262,16 +435,7 @@ def _stac(folder, cube, ds, title, description, name, version, licence, datasets
         },
         "links": [{"rel": "license", "href": _LICENCES[licence], "type": "text/html"}]
                  + [{"rel": "derived_from", "href": _source_url(d), "title": d.get("title")} for d in datasets],
-        "assets": {
-            "counts": a("counts.csv.gz", "application/gzip", "Counts per taxon, year and cell", ["data"]),
-            "map": zarr,
-            "datasets": a("datasets.csv", "text/csv", "Source datasets and licences", ["metadata"]),
-            "recipe": a("recipe.json", "application/json", "Recipe and provenance", ["metadata"]),
-            "readme": a("README.md", "text/markdown", "Description", ["metadata"]),
-            "crate": {k: v for k, v in a("ro-crate-metadata.json", "application/ld+json", "How it was made",
-                                         ["metadata"]).items() if not k.startswith("file:")},
-        },
-    })
+    }
 
 
 def _utc(when: str) -> str:
@@ -286,13 +450,15 @@ def _utc(when: str) -> str:
 def _crate(folder, title, description, name, version, licence, datasets, creator, started, ended,
            software_version):
     ref = lambda i: {"@id": i}
-    files = {"counts.csv.gz": ("Counts per taxon, year and cell", "application/gzip"),
-             "datasets.csv": ("Source datasets and their licences", "text/csv"),
+    files = {"datasets.csv": ("Source datasets and their licences", "text/csv"),
              "recipe.json": ("Recipe and provenance", "application/json"),
              "item.json": ("STAC item", "application/geo+json"),
              "README.md": ("Description", "text/markdown")}
+    if (folder / "counts.parquet").exists():
+        files["counts.parquet"] = ("Counts per taxon, year and cell, as GeoParquet", "application/vnd.apache.parquet")
+    data = [ref("cube.zarr/")] + [ref(f) for f in files if f == "counts.parquet"]
     # the same cube gives the same run id
-    run = f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'{name}/{version}/{ended}/' + _sha256(folder / 'counts.csv.gz'))}"
+    run = f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'{name}/{version}/{ended}/' + _sha256(folder / 'recipe.json'))}"
     tool = f"{URL}#{software_version}"
     sources = {_source_url(d): d for d in datasets}
     graph = [
@@ -301,7 +467,7 @@ def _crate(folder, title, description, name, version, licence, datasets, creator
         {"@id": "./", "@type": "Dataset", "name": title, "description": description, "version": version,
          "identifier": f"{name}-{version}", "datePublished": _utc(ended), "license": ref(_LICENCES[licence]),
          "author": ref(creator["orcid"]), "conformsTo": [ref(PROCESS_RUN)],
-         "hasPart": [ref(f) for f in files] + [ref("map.zarr/")], "mentions": [ref(run)],
+         "hasPart": [ref("cube.zarr/")] + [ref(f) for f in files] + [ref("checksums.txt")], "mentions": [ref(run)],
          "isBasedOn": [ref(u) for u in sources]},
         {"@id": PROCESS_RUN, "@type": "CreativeWork", "name": "Process Run Crate", "version": "0.6"},
         {"@id": _LICENCES[licence], "@type": "CreativeWork", "name": licence, "identifier": licence},
@@ -314,13 +480,16 @@ def _crate(folder, title, description, name, version, licence, datasets, creator
          "startTime": _utc(started), "endTime": _utc(ended), "instrument": ref(tool),
          "agent": ref(creator["orcid"]), "actionStatus": "http://schema.org/CompletedActionStatus",
          "object": [ref("recipe.json")] + [ref(u) for u in sources],
-         "result": [ref("counts.csv.gz"), ref("map.zarr/"), ref("datasets.csv")]},
+         "result": [*data, ref("datasets.csv")]},
     ]
     for f, (label, media) in files.items():
         graph.append({"@id": f, "@type": "File", "name": label, "encodingFormat": media,
                       "contentSize": str((folder / f).stat().st_size), "sha256": _sha256(folder / f)})
-    graph.append({"@id": "map.zarr/", "@type": "Dataset", "name": "Totals per cell, for maps",
-                  "encodingFormat": "application/vnd.zarr"})
+    graph.append({"@id": "cube.zarr/", "@type": "Dataset", "name": "Counts per taxon, year and cell, as Zarr v3",
+                  "encodingFormat": "application/vnd.zarr; version=3"})
+    # written last, because it lists this file too: so without its own size and checksum
+    graph.append({"@id": "checksums.txt", "@type": "File", "name": "SHA-256 of every file",
+                  "encodingFormat": "text/plain"})
     for u, d in sources.items():
         entity = {"@id": u, "@type": "CreativeWork", "name": d.get("title") or d["dataset_id"],
                   "identifier": d["dataset_id"], "license": _LICENCES[licence_id(d["license"])]}

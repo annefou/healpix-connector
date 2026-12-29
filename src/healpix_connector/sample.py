@@ -141,11 +141,21 @@ def from_dataset(ds, variable: str | None = None, *, label: str | None = None) -
     )
 
 
-def open_source(path, variable: str | None = None) -> Source:
-    """Open a DGGS-Zarr dataset and read the metadata a sample must carry."""
+def open_source(path, variable: str | None = None, *, group: str | None = None) -> Source:
+    """Open a DGGS-Zarr dataset and read the metadata a sample must carry.
+
+    ``path`` is a folder or a web address. ``group`` is the level to open in a store
+    with several, e.g. ``"gebco/10"``. Consolidated metadata is used where there is
+    any: over HTTP a store cannot be listed, and opens empty without it.
+    """
+    import warnings
+
     import xarray as xr
 
-    return from_dataset(xr.open_zarr(path, consolidated=False), variable, label=str(path))
+    with warnings.catch_warnings():  # a local store without it is read file by file, which is fine
+        warnings.filterwarnings("ignore", message="Failed to open Zarr store with consolidated metadata")
+        ds = xr.open_zarr(path, group=group, consolidated=None)
+    return from_dataset(ds, variable, label=str(path))
 
 
 def _lookup(src: Source, cells: np.ndarray, name: str, steps=None) -> np.ndarray:

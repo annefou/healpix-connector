@@ -57,7 +57,7 @@ def main(version: str) -> None:
                     "48 to 52 degrees north, counted per taxon, year and HEALPix cell.",
         recipe={"connector": "obis", "aphia_id": CETACEA, "bbox": BBOX, "depth": c.depth,
                 "max_uncertainty_m": None, "script": "examples/celtic_sea_cube_folder.py"},
-        datasets=datasets, bbox=BBOX, started=started, ended=ended, software_version=software,
+        datasets=datasets, bbox=BBOX, geoparquet=True, started=started, ended=ended, software_version=software,
         creator={"name": "Anne Fouilloux", "orcid": "https://orcid.org/0000-0002-1784-2920"})
     print(folder, f"{c.n_records:,} records, {len(datasets)} datasets")
 

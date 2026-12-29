@@ -73,17 +73,96 @@ def test_a_cube_comes_back_as_it_was_written(tmp_path):
 
 def test_the_same_cube_gives_the_same_bytes_and_is_never_overwritten(tmp_path):
     a, b = write(tmp_path / "a"), write(tmp_path / "b")
-    for f in ("counts.csv.gz", "item.json", "ro-crate-metadata.json"):
-        assert (a / f).read_bytes() == (b / f).read_bytes()
+    assert (a / "checksums.txt").read_text() == (b / "checksums.txt").read_text()
     with pytest.raises(FileExistsError):
         write(a)
 
 
-def test_the_map_holds_the_totals(tmp_path):
-    ds = xr.open_zarr(write(tmp_path / "x") / "map.zarr", consolidated=True)
-    assert int(ds["records"].sum()) == 3 and ds.attrs["dggs"]["refinement_level"] == 10
-    assert (ds["records_certain"] <= ds["records"]).all() and (ds["records"] <= ds["records_possible"]).all()
-    assert ds["taxa"].values.max() == 1
+def test_the_counts_are_geoparquet_with_the_cell_centres(tmp_path):
+    import struct
+
+    from healpix_geo import nested
+
+    pq = pytest.importorskip("pyarrow.parquet")
+    c = made()
+    folder = write(tmp_path / "x", c, geoparquet=True)
+    t = pq.read_table(folder / "counts.parquet")
+    assert "geoparquet" in json.loads((folder / "item.json").read_text())["assets"]
+    geo = json.loads(t.schema.metadata[b"geo"])
+    column = geo["columns"][geo["primary_column"]]
+    assert (geo["version"], column["encoding"], column["geometry_types"]) == ("1.1.0", "WKB", ["Point"])
+    assert t["n"].to_pylist() and sum(t["n"].to_pylist()) == c.n_records
+    assert t["cell"].to_pylist() == sorted(t["cell"].to_pylist())
+    assert None in t["uncertainty_m"].to_pylist()  # not stated is empty, never zero or NaN
+    for cell, point in zip(t["cell"].to_pylist(), t["geometry"].to_pylist()):
+        order, kind, x, y = struct.unpack("<BIdd", point)
+        assert (order, kind) == (1, 1) and column["bbox"][0] <= x <= column["bbox"][2]
+        [back] = nested.lonlat_to_healpix([x], [y], 29, ellipsoid="WGS84")
+        assert int(back) == cell
+
+
+def test_the_store_is_zarr_v3_and_the_array_holds_the_same_records(tmp_path):
+    c = made()
+    folder = write(tmp_path / "x", c)
+    assert {json.loads(p.read_text())["zarr_format"] for p in folder.rglob("zarr.json")} == {3}
+    ds = xr.open_zarr(folder / "cube.zarr", group="counts/10", consolidated=True)
+    assert ds["records"].dims == ("taxon", "time", "cells") and ds.attrs["dggs"]["refinement_level"] == 10
+    d = c.at_depth(10)
+    names = ds["taxon"].attrs["taxon_ids"]
+    for name, col in (("records", "n"), ("records_certain", "n_certain"), ("records_possible", "n_possible")):
+        assert int(ds[name].sum()) == d[col].sum()
+        assert (ds[name].sum(("taxon", "time")) == ds[f"{name}_total"]).all()
+        for r in d.itertuples():
+            v = ds[name].values[names.index(r.taxon_id), r.year - int(ds["year"].values[0]),
+                                list(ds["cell_ids"].values).index(r.cell)]
+            assert v == getattr(r, col)
+    assert ds["taxa_total"].values.max() == 1
+
+
+def test_the_metadata_follow_cf_dggs_and_eopf(tmp_path):
+    folder = write(tmp_path / "x")
+    root = json.loads((folder / "cube.zarr" / "zarr.json").read_text())
+    assert root["attributes"]["Conventions"] == "CF-1.13"
+    found, item = root["attributes"]["stac_discovery"], json.loads((folder / "item.json").read_text())
+    assert {k: v for k, v in found.items() if k != "assets"} == {k: v for k, v in item.items() if k != "assets"}
+    assert {"rows/cell_ids", "counts/10/records"} <= set(root["consolidated_metadata"]["metadata"])
+    ds = xr.open_zarr(folder / "cube.zarr", group="counts/10", decode_coords="all")
+    assert ds.attrs["zarr_conventions"][0]["name"] == "dggs" and "Conventions" not in ds.attrs
+    assert ds["crs"].attrs["grid_mapping_name"] == "healpix"
+    assert ds["taxon_name"].attrs["standard_name"] == "biological_taxon_name"
+    assert list(ds["taxon_lsid"].values) == [f"urn:lsid:marinespecies.org:taxname:{k}" for k in (1, 2)]
+    assert list(ds["year"].values) == [2019, 2020, 2021]
+    assert [str(t)[:10] for t in ds["time_bnds"].values[0]] == ["2019-01-01", "2020-01-01"]
+
+
+def test_no_lsid_is_invented_for_another_taxonomy(tmp_path):
+    c = cube.build([{**rec(), "source": "GBIF", "taxonomy": "COL"}])
+    ds = xr.open_zarr(write(tmp_path / "x", c) / "cube.zarr", group="counts/10")
+    assert "taxon_lsid" not in ds and "taxon_name" in ds.coords
+
+
+def test_text_identifiers_and_missing_names_survive(tmp_path):
+    c = cube.build([rec(taxon="4CGXP"), {**rec(taxon="B"), "taxon_name": None}])
+    back = cube_files.read(write(tmp_path / "x", c) / "cube.zarr")
+    assert back.taxa == {"4CGXP": "taxon 4CGXP", "B": None}
+    pd.testing.assert_frame_equal(back.table, c.table, check_dtype=False)
+
+
+def test_the_counts_can_be_sampled_like_any_other_source(tmp_path):
+    from healpix_connector import sample
+
+    c = made()
+    src = sample.open_source(write(tmp_path / "x", c) / "cube.zarr", "records_total", group="counts/10")
+    d = c.at_depth(10)
+    assert src.depth == 10 and src.lookup("records_total", d["cell"].to_numpy()).sum() >= c.n_records
+
+
+def test_checksums_list_every_file(tmp_path):
+    folder = write(tmp_path / "x")
+    lines = dict(reversed(x.split("  ")) for x in (folder / "checksums.txt").read_text().splitlines())
+    files = {p.relative_to(folder).as_posix(): p for p in folder.rglob("*") if p.is_file()}
+    assert set(lines) == set(files) - {"checksums.txt"}
+    assert all(hashlib.sha256(files[k].read_bytes()).hexdigest() == v for k, v in lines.items())
 
 
 def test_the_crate_describes_the_run_and_every_reference_resolves(tmp_path):
@@ -108,7 +187,7 @@ def test_the_crate_describes_the_run_and_every_reference_resolves(tmp_path):
     assert {"instrument", "agent", "object", "result"} <= set(run)
     assert "https://doi.org/10.1/b" in by_id
     for e in graph:
-        if e["@type"] == "File":
+        if e["@type"] == "File" and e["@id"] != "checksums.txt":
             assert e["sha256"] == hashlib.sha256((folder / e["@id"]).read_bytes()).hexdigest()
     listed = {p["@id"].rstrip("/") for p in by_id["./"]["hasPart"]} | {"ro-crate-metadata.json"}
     assert listed == {p.name for p in folder.iterdir()}
@@ -121,11 +200,13 @@ def test_the_stac_item_matches_the_files(tmp_path):
     assert (p["license"], p["datetime"], p["start_datetime"][:4], p["end_datetime"][:4]) == (
         "CC-BY-NC-4.0", None, "2019", "2021")
     assert sum(link["rel"] == "derived_from" for link in item["links"]) == 2
-    counts = item["assets"]["counts"]
-    assert counts["href"] == "https://data.example.org/demo/counts.csv.gz"
-    data = (folder / "counts.csv.gz").read_bytes()
-    assert counts["file:size"] == len(data)
-    assert counts["file:checksum"] == "1220" + hashlib.sha256(data).hexdigest()
+    assert item["assets"]["cube"]["href"] == "https://data.example.org/demo/cube.zarr"
+    assert item["assets"]["map"]["href"] == "https://data.example.org/demo/cube.zarr/counts/10"
+    assert {"records", "taxa_total"} <= {b["name"] for b in item["assets"]["map"]["raster:bands"]}
+    listed = item["assets"]["datasets"]
+    data = (folder / "datasets.csv").read_bytes()
+    assert listed["file:size"] == len(data)
+    assert listed["file:checksum"] == "1220" + hashlib.sha256(data).hexdigest()
 
 
 def test_the_dataset_list_keeps_titles_licences_and_counts(tmp_path):
