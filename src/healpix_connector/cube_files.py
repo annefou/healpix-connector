@@ -33,6 +33,10 @@ from healpix_connector.dggs_zarr import cell_dataset, raster_bands
 
 URL = "https://github.com/annefou/healpix-connector"
 PROCESS_RUN = "https://w3id.org/ro/wfrun/process/0.6"
+_TERMS = {  # used in the crate, but not in the RO-Crate 1.1 vocabulary
+    "sha256": "https://w3id.org/ro/terms/workflow-run#sha256",
+    "creditText": "http://schema.org/creditText",
+}
 _LICENCES = {  # from the least to the most restrictive
     "CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/",
     "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/",
@@ -324,4 +328,4 @@ def _crate(folder, title, description, name, version, licence, datasets, creator
             entity["creditText"] = d["citation"]
         graph.append(entity)
     _json(folder / "ro-crate-metadata.json",
-          {"@context": "https://w3id.org/ro/crate/1.1/context", "@graph": graph})
+          {"@context": ["https://w3id.org/ro/crate/1.1/context", _TERMS], "@graph": graph})

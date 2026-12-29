@@ -88,7 +88,10 @@ def test_the_map_holds_the_totals(tmp_path):
 
 def test_the_crate_describes_the_run_and_every_reference_resolves(tmp_path):
     folder = write(tmp_path / "x")
-    graph = json.loads((folder / "ro-crate-metadata.json").read_text())["@graph"]
+    crate = json.loads((folder / "ro-crate-metadata.json").read_text())
+    graph = crate["@graph"]
+    # a term that is neither in RO-Crate 1.1 nor declared here makes the crate invalid
+    assert set(crate["@context"][1]) == {"sha256", "creditText"}
     by_id = {e["@id"]: e for e in graph}
     assert len(by_id) == len(graph)
 
