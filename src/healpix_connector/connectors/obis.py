@@ -33,8 +33,20 @@ PAGE = 5_000  # the API refuses size > 10,000 (HTTP 400); this leaves headroom
 PAGE_PAUSE_S = 0.25
 #: Fields kept from each record; asking for them cuts the payload from 68 fields.
 FIELDS = ("id", "occurrenceID", "dataset_id", "scientificName", "aphiaID", "eventDate",
-          "date_year", "decimalLongitude", "decimalLatitude",
+          "date_year", "year", "decimalLongitude", "decimalLatitude",
           "coordinateUncertaintyInMeters", "basisOfRecord", "flags")
+
+
+def _year(rec: dict) -> int | None:
+    """OBIS's own year, else the publisher's ``year`` field.
+
+    OBIS works out ``date_year`` from ``eventDate`` only. Many records have no
+    ``eventDate`` but do give year, month and day in separate fields.
+    """
+    if rec.get("date_year") is not None:
+        return rec["date_year"]
+    text = str(rec.get("year") or "").strip()
+    return int(text) if len(text) == 4 and text.isascii() and text.isdigit() else None
 
 
 def normalise(rec: dict) -> dict:
@@ -56,7 +68,7 @@ def normalise(rec: dict) -> dict:
         "occurrenceID": rec.get("occurrenceID"),
         "dataset_id": rec.get("dataset_id"),
         "eventDate": rec.get("eventDate"),
-        "year": rec.get("date_year"),
+        "year": _year(rec),
         "decimalLongitude": rec.get("decimalLongitude"),
         "decimalLatitude": rec.get("decimalLatitude"),
         "coordinateUncertaintyInMeters": rec.get("coordinateUncertaintyInMeters"),
