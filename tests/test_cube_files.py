@@ -118,7 +118,7 @@ def test_the_store_is_zarr_v3_and_the_array_holds_the_same_records(tmp_path):
             v = ds[name].values[names.index(r.taxon_id), r.year - int(ds["year"].values[0]),
                                 list(ds["cell_ids"].values).index(r.cell)]
             assert v == getattr(r, col)
-    assert ds["taxa_total"].values.max() == 1
+    assert ds["taxa_total"].max() == 1
 
 
 def test_the_metadata_follow_cf_dggs_and_eopf(tmp_path):
