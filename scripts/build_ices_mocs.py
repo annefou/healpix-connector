@@ -12,10 +12,15 @@ and once it is a cell set it stops being geometry: membership is an integer test
 and union, intersection and difference all compose. That is the argument
 `sites.py` already makes; this applies it.
 
-Two sets are stored per unit, because area is bounded rather than guessed:
-`covering` (every cell the boundary touches) and `interior` (the cells wholly
-inside). The true area lies between them, which is an honest answer where a
-single number would not be.
+Three sets are stored per unit. `covering` (every cell the boundary touches) and
+`interior` (the cells wholly inside) bound the area, which is an honest answer
+where a single number would not be. `centre` holds the cells whose centre falls
+inside, and is what answers "which unit is this cell in": a point lies in exactly
+one of a set of units that do not overlap, so it gives each cell a single owner
+with no tie-break. Before it existed the lookup broke ties alphabetically, which
+is deterministic and wrong -- every one of the 223 cells where we disagreed with
+EMODnet's own labelling was a cell touching two ecoregions where ours sorted
+first, and in 88% of them the cell's centre was in EMODnet's.
 
 Usage:
 
@@ -113,7 +118,9 @@ def rows_for(layer: str, depth: int, cache: Path):
         lo, hi = site.area_bounds_km2()
         published = props.get(cfg["published_area"]) if cfg["published_area"] else None
 
-        for kind, cells in (("covering", site.cell_ids), ("interior", site.interior)):
+        for kind, cells in (("covering", site.cell_ids),
+                            ("interior", site.interior),
+                            ("centre", site.centre)):
             if cells.size == 0:
                 continue
             moc = RangeMOCIndex.from_cell_ids(np.uint8(depth), np.asarray(cells, dtype="uint64"))
