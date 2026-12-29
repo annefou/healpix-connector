@@ -34,9 +34,11 @@ from pathlib import Path
 
 import numpy as np
 
+from healpix_geo import nested
+
 from healpix_connector import ices
 from healpix_connector.binning import bin_categories_to_cells, needed_oversample
-from healpix_connector.conventions import cell_area_m2
+from healpix_connector.conventions import ELLIPSOID, cell_area_m2
 from healpix_connector.sources import emodnet
 
 OUT = Path(__file__).parent / "results"
@@ -96,6 +98,71 @@ def ecoregion_ranking(intensity):
         r["share_of_most_intense_corrected"] = round(float(cor), 4)
         r["understated_by_pct"] = round(float(100 * (cor / pub - 1)), 2)
     return rows, published, corrected, moved
+
+
+# ICES's own reference layer spells it "Norwegean Sea"; EMODnet, and everyone
+# else, spells it "Norwegian Sea". Anyone joining the two on the name silently
+# loses every c-square in it, which is 918 of them here. Kept as an explicit
+# mapping rather than normalised away, because the misspelling is upstream and a
+# reader should see it.
+ECOREGION_SPELLING = {"Norwegean Sea": "Norwegian Sea"}
+
+
+def ecoregion_agreement(intensity, depth):
+    """Do our cell-derived ecoregions agree with the ones EMODnet already carries?
+
+    EMODnet tags every c-square with an `ecoregn` attribute. We can now derive the
+    same answer independently: take the c-square's position, find its HEALPix cell,
+    and look the cell up in the ecoregion boundaries converted from ICES's own
+    polygons. Two routes from different inputs to the same label, so disagreement
+    is measurable rather than assumed away.
+
+    Perfect agreement is not expected and would be suspicious. A c-square is
+    0.05 degrees and a depth-10 cell is about 6 km, so near a boundary the two
+    carve the sea slightly differently, and a cell on a shared boundary belongs to
+    both neighbours while this has to pick one.
+    """
+    cells = np.asarray(
+        nested.lonlat_to_healpix(
+            np.asarray(intensity.lon, dtype=float),
+            np.asarray(intensity.lat, dtype=float),
+            np.uint8(depth), ellipsoid=ELLIPSOID,
+        ),
+        dtype="uint64",
+    )
+    ours = ices.cells_to_ecoregions(cells, depth)
+    theirs = np.asarray(intensity.ecoregion, dtype=str)
+
+    respelled = np.array([ECOREGION_SPELLING.get(x, x) for x in ours.tolist()], dtype=str)
+
+    assigned = ours != ""
+    agree_raw = assigned & (ours == theirs)
+    agree = assigned & (respelled == theirs)
+    disagree = assigned & (respelled != theirs)
+
+    pairs = {}
+    for a, b in zip(respelled[disagree].tolist(), theirs[disagree].tolist()):
+        pairs[f"{b} -> {a}"] = pairs.get(f"{b} -> {a}", 0) + 1
+
+    # Do not merely claim the rest are boundary cases: ask whether each
+    # disagreeing cell actually touches more than one ecoregion.
+    touching = ices.units_touching(cells[disagree], depth, "ecoregions")
+    on_a_boundary = sum(1 for t in touching if len(t) > 1)
+
+    n = max(int(assigned.sum()), 1)
+    return {
+        "depth": depth,
+        "c_squares": int(theirs.size),
+        "assigned_by_us": int(assigned.sum()),
+        "unassigned_by_us": int((~assigned).sum()),
+        "agree": int(agree.sum()),
+        "disagree": int(disagree.sum()),
+        "agreement_pct": round(float(100 * agree.sum() / n), 3),
+        "agreement_pct_before_respelling": round(float(100 * agree_raw.sum() / n), 3),
+        "lost_to_the_spelling_alone": int(agree.sum() - agree_raw.sum()),
+        "disagreements": dict(sorted(pairs.items(), key=lambda kv: -kv[1])[:6]),
+        "disagreeing_cells_on_a_boundary": int(on_a_boundary),
+    }
 
 
 def rectangle_delivery(intensity, depth):
@@ -206,6 +273,26 @@ def main():
               f"{100*r['share_of_most_intense_corrected']:6.1f}%  "
               f"({r['understated_by_pct']:+.1f}%)")
 
+    agreement = ecoregion_agreement(intensity, DEPTH)
+    print(f"\nour ecoregion per c-square, against the one EMODnet ships:")
+    print(f"  {agreement['assigned_by_us']:,} of {agreement['c_squares']:,} "
+          f"c-squares fall in an ecoregion we hold")
+    print(f"  agreement {agreement['agreement_pct']}% "
+          f"({agreement['agree']:,} agree, {agreement['disagree']:,} differ)")
+    print(f"  before fixing one spelling: "
+          f"{agreement['agreement_pct_before_respelling']}% -- ICES's own layer says")
+    print(f"  \"Norwegean Sea\", so a join on the name drops "
+          f"{agreement['lost_to_the_spelling_alone']:,} c-squares with no error")
+    if agreement["disagreements"]:
+        print("  what is left, and it is geography rather than spelling:")
+        for k, v in agreement["disagreements"].items():
+            print(f"    {v:>6,}  {k}")
+        print(f"  {agreement['disagreeing_cells_on_a_boundary']:,} of "
+              f"{agreement['disagree']:,} sit on a cell that really does touch more")
+        print("  than one ecoregion, which is checked rather than assumed: a c-square")
+        print("  is 0.05 degrees, a depth-10 cell about 6 km, and a cell on a shared")
+        print("  boundary belongs to both sides, so one of them has to be picked.")
+
     stats, delivery = rectangle_delivery(intensity, DEPTH)
     print(f"\nserved onto ICES statistical rectangles from depth {DEPTH} "
           f"({delivery['cell_area_km2']} km2 cells):")
@@ -242,6 +329,7 @@ def main():
         "ranking_published": published,
         "ranking_area_correct": corrected,
         "ecoregions_that_move": moved,
+        "ecoregion_agreement": agreement,
         "rectangle_delivery": delivery,
         "gear_composition": gears,
     }

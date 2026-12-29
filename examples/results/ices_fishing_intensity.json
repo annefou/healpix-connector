@@ -94,14 +94,33 @@
     "Faroes"
   ],
   "ecoregions_that_move": [],
+  "ecoregion_agreement": {
+    "depth": 11,
+    "c_squares": 34038,
+    "assigned_by_us": 33304,
+    "unassigned_by_us": 734,
+    "agree": 33085,
+    "disagree": 219,
+    "agreement_pct": 99.342,
+    "agreement_pct_before_respelling": 96.586,
+    "lost_to_the_spelling_alone": 918,
+    "disagreements": {
+      "Greater North Sea -> Celtic Seas": 199,
+      "Norwegian Sea -> Celtic Seas": 9,
+      "Greater North Sea -> Bay of Biscay and the Iberian Coast": 6,
+      "Norwegian Sea -> Barents Sea": 4,
+      "Faroes -> Celtic Seas": 1
+    },
+    "disagreeing_cells_on_a_boundary": 214
+  },
   "rectangle_delivery": {
     "depth": 11,
     "cells": 68586,
     "cell_area_km2": 10.134,
-    "rectangles": 314,
-    "median_coverage": 0.1822,
-    "density_min": 0.001489,
-    "density_max": 3.996809
+    "rectangles": 441,
+    "median_coverage": 0.2199,
+    "density_min": 0.000318,
+    "density_max": 4.495994
   },
   "gear_composition": {
     "depth": 11,

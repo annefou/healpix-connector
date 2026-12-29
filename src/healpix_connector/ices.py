@@ -254,7 +254,7 @@ _UNIT_FILES = {
 _unit_cache: dict[tuple[str, int], dict] = {}
 
 
-def _unit_table(kind_of_unit: str, depth: int):
+def _unit_table(kind_of_unit: str, boundary_depth: int):
     """``{code: (starts, ends)}`` for one unit system, each sorted by start.
 
     Kept per unit rather than as one flat table. A flat table with one
@@ -266,17 +266,18 @@ def _unit_table(kind_of_unit: str, depth: int):
     later-starting Oceanic north-east Atlantic range won the search and answered
     "outside".
     """
-    key = (kind_of_unit, depth)
+    key = (kind_of_unit, boundary_depth)
     if key in _unit_cache:
         return _unit_cache[key]
 
-    name = _UNIT_FILES[kind_of_unit].format(depth=depth)
+    name = _UNIT_FILES[kind_of_unit].format(depth=boundary_depth)
     path = Path(__file__).parent / "data" / name
     if not path.exists():
         raise FileNotFoundError(
             f"{name} is not present. ICES {kind_of_unit} are stored, not computed; "
             f"build them with scripts/build_ices_mocs.py --layer "
-            f"ICES_{'Areas' if kind_of_unit == 'areas' else 'Ecoregions'} --depth {depth}"
+            f"ICES_{'Areas' if kind_of_unit == 'areas' else 'Ecoregions'} "
+            f"--depth {boundary_depth}"
         )
 
     per: dict[tuple[str, str], list[tuple[int, int]]] = {}
@@ -305,7 +306,7 @@ def _in_ranges(at29: np.ndarray, starts: np.ndarray, ends: np.ndarray) -> np.nda
     return ok & (at29 < ends[j])
 
 
-def _cells_to_units(cell_ids, depth: int, kind_of_unit: str):
+def _cells_to_units(cell_ids, depth: int, kind_of_unit: str, boundary_depth: int = 10):
     """One unit per cell: interior decides, and a boundary cell falls back to cover.
 
     Interior membership is unique, because interiors of units that do not overlap
@@ -315,8 +316,12 @@ def _cells_to_units(cell_ids, depth: int, kind_of_unit: str):
     arbitrary but deterministic; :func:`units_touching` reports all of them, and is
     the honest answer where the boundary matters.
     """
-    table = _unit_table(kind_of_unit, depth)
+    table = _unit_table(kind_of_unit, boundary_depth)
     cells = np.asarray(cell_ids, dtype="uint64")
+    # Ranges are depth-29 indices, so a cell finer than the stored boundary falls
+    # inside its ancestor's range and needs no separate boundary set. The answer is
+    # then exactly its ancestor's: a depth-13 query does not resolve the boundary to
+    # 800 m, it still resolves it to the stored depth.
     at29 = cells << np.uint64(2 * (_MOC_DEPTH - depth))
 
     out = np.full(cells.size, "", dtype=object)
@@ -333,13 +338,14 @@ def _cells_to_units(cell_ids, depth: int, kind_of_unit: str):
     return out.astype(str)
 
 
-def units_touching(cell_ids, depth: int, kind_of_unit: str) -> list[list[str]]:
+def units_touching(cell_ids, depth: int, kind_of_unit: str, *,
+                   boundary_depth: int = 10) -> list[list[str]]:
     """Every unit whose boundary covers each cell, so shared boundaries are visible.
 
     A cell on the boundary between two areas belongs to both. :func:`cells_to_areas`
     has to pick one; this does not.
     """
-    table = _unit_table(kind_of_unit, depth)
+    table = _unit_table(kind_of_unit, boundary_depth)
     cells = np.asarray(cell_ids, dtype="uint64")
     at29 = cells << np.uint64(2 * (_MOC_DEPTH - depth))
     found: list[list[str]] = [[] for _ in range(cells.size)]
@@ -350,18 +356,27 @@ def units_touching(cell_ids, depth: int, kind_of_unit: str) -> list[list[str]]:
     return found
 
 
-def cells_to_areas(cell_ids: np.ndarray, depth: int) -> np.ndarray:
+def cells_to_areas(cell_ids: np.ndarray, depth: int, *,
+                   boundary_depth: int = 10) -> np.ndarray:
     """The ICES area (``27.3.d.27``) each cell falls in, ``""`` where none does.
 
     Areas, not rectangles, are the unit fisheries advice is given in: a stock
     assessment is for ``27.3.d.27``. Use :func:`parent_area` to roll up.
+
+    ``depth`` is the cells' own depth; ``boundary_depth`` is the depth the
+    boundaries are stored at, and the finest the answer can be.
     """
-    return _cells_to_units(cell_ids, depth, "areas")
+    return _cells_to_units(cell_ids, depth, "areas", boundary_depth)
 
 
-def cells_to_ecoregions(cell_ids: np.ndarray, depth: int) -> np.ndarray:
-    """The ICES ecoregion each cell falls in, ``""`` where none does."""
-    return _cells_to_units(cell_ids, depth, "ecoregions")
+def cells_to_ecoregions(cell_ids: np.ndarray, depth: int, *,
+                        boundary_depth: int = 10) -> np.ndarray:
+    """The ICES ecoregion each cell falls in, ``""`` where none does.
+
+    ``depth`` is the cells' own depth; ``boundary_depth`` is the depth the
+    boundaries are stored at, and the finest the answer can be.
+    """
+    return _cells_to_units(cell_ids, depth, "ecoregions", boundary_depth)
 
 
 def parent_area(code: str, parts: int) -> str:
