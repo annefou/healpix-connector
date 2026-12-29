@@ -253,3 +253,150 @@ def test_rectangle_name_still_rejects_a_longitude_off_the_grid():
     """
     with pytest.raises(ValueError, match="200"):
         ices.rectangle_name(200.0, 50.0)
+
+
+# --- areas and ecoregions ------------------------------------------------
+
+UNIT_POINTS = [
+    # (lon, lat, ICES area, ICES ecoregion) -- ICES's own codes for known positions.
+    (-7.5, 50.0, "27.7.g", "Celtic Seas"),
+    (4.0, 56.0, "27.4.b", "Greater North Sea"),
+    (35.0, 73.0, "27.1.b", "Barents Sea"),
+    (-3.0, 45.0, "27.8.b", "Bay of Biscay and the Iberian Coast"),
+]
+
+
+def _cells_at(points, depth=10):
+    lons = np.array([p[0] for p in points], dtype=float)
+    lats = np.array([p[1] for p in points], dtype=float)
+    return np.asarray(
+        nested.lonlat_to_healpix(lons, lats, np.uint8(depth), ellipsoid=ELLIPSOID),
+        dtype="uint64",
+    )
+
+
+def test_cells_to_areas_and_ecoregions_on_known_positions():
+    cells = _cells_at(UNIT_POINTS)
+    assert ices.cells_to_areas(cells, 10).tolist() == [p[2] for p in UNIT_POINTS]
+    assert ices.cells_to_ecoregions(cells, 10).tolist() == [p[3] for p in UNIT_POINTS]
+
+
+def test_a_land_cell_belongs_to_no_marine_unit():
+    cells = _cells_at([(5.0, 25.0)])  # central Sahara
+    assert ices.cells_to_areas(cells, 10).tolist() == [""]
+    assert ices.cells_to_ecoregions(cells, 10).tolist() == [""]
+
+
+def test_overlapping_covering_sets_do_not_hide_a_unit():
+    """50N 7.5W is in Celtic Seas, and a flat range table said it was outside.
+
+    Units do not overlap, but their covering sets do: a covering set holds every
+    cell the boundary touches, so neighbours share boundary cells and their ranges
+    interleave. One `searchsorted` over all ranges then returns the last range
+    beginning at or before the cell, which here was an Oceanic north-east Atlantic
+    range that does not contain it, while the Celtic Seas range that does began
+    earlier. Hence the per-unit table.
+    """
+    cells = _cells_at([(-7.5, 50.0)])
+    assert ices.cells_to_ecoregions(cells, 10).tolist() == ["Celtic Seas"]
+
+
+def test_units_touching_reports_every_unit_on_a_shared_boundary():
+    """Somewhere on the grid, a cell must belong to more than one covering set.
+
+    If nothing ever did, the fallback in `_cells_to_units` would be dead code and
+    the ambiguity it documents would not exist.
+    """
+    depth = 10
+    cells = np.asarray(
+        nested.lonlat_to_healpix(
+            np.linspace(-12.0, 30.0, 400), np.full(400, 56.0),
+            np.uint8(depth), ellipsoid=ELLIPSOID,
+        ),
+        dtype="uint64",
+    )
+    touching = ices.units_touching(cells, depth, "ecoregions")
+    assert max(len(t) for t in touching) >= 2, "no shared-boundary cell found"
+
+
+@pytest.mark.parametrize(
+    "code,parts,expected",
+    [("27.3.d.27", 3, "27.3.d"), ("27.3.d.27", 2, "27.3"), ("27.3.d.27", 1, "27"),
+     ("27.7.g", 2, "27.7")],
+)
+def test_parent_area_rolls_up_by_code(code, parts, expected):
+    assert ices.parent_area(code, parts) == expected
+
+
+def test_parent_area_rejects_more_parts_than_the_code_has():
+    with pytest.raises(ValueError):
+        ices.parent_area("27.7.g", 4)
+
+
+# The ten areas whose published figure our bounds do not contain, measured
+# 2026-12-29 at depth 10. Two different causes, only one of them established.
+#
+# Ours smaller (8): island-rich coastal units. These polygons encode archipelagos
+# as holes -- 27.3.d.29 has a part with 9,655 rings -- so we measure water area
+# while ICES's figure follows the outer boundary. Checked directly: dropping the
+# holes moves 27.3.d.29 from 29,267-36,442 to 46,901-59,507 km2, and ICES
+# publishes 47,083, so the outer-only bounds contain it and ours do not. The
+# islands are about 23,065 km2. Arguably the water area is the more useful number
+# for a marine assessment, but it is not the same number.
+#
+# Ours larger (2): 27.1.b and 27.2.b.2, the two most northern areas, by 3.2% and
+# 3.7%. Not explained. Our lower bound counts only cells wholly inside, so it
+# cannot exceed the true area, which means ICES's figure is below the true area
+# rather than ours above it. A projection effect in ICES's own computation is the
+# obvious suspect and has not been confirmed. See issue #29.
+SMALLER_THAN_PUBLISHED = {
+    "27.3.a.20", "27.3.c.22", "27.3.d.27", "27.3.d.29",
+    "27.3.d.30", "27.3.d.31", "27.3.d.32", "27.5.a.2",
+}
+LARGER_THAN_PUBLISHED = {"27.1.b", "27.2.b.2"}
+
+
+def test_area_bounds_against_the_published_figures():
+    """Which areas bracket ICES's own Area_km2, and which do not, exactly.
+
+    A characterisation test: it pins the current disagreement so that a change in
+    our method, or a revision upstream, fails loudly rather than silently shifting
+    a number this repository publishes.
+    """
+    import csv
+    from pathlib import Path
+
+    path = Path(ices.__file__).parent / "data" / "ices_areas_d10_areas.csv"
+    rows = [r for r in csv.DictReader(ln for ln in path.open() if not ln.startswith("#"))]
+    assert len(rows) == 66
+
+    smaller, larger, bracketed = set(), set(), 0
+    for r in rows:
+        lo, hi = float(r["lower_km2"]), float(r["upper_km2"])
+        pub = float(r["published_km2"])
+        assert lo <= hi, f"{r['code']}: lower bound above upper"
+        if lo <= pub <= hi:
+            bracketed += 1
+        elif pub > hi:
+            smaller.add(r["code"])
+        else:
+            larger.add(r["code"])
+
+    assert bracketed == 56, f"{bracketed} of 66 bracketed, expected 56"
+    assert smaller == SMALLER_THAN_PUBLISHED, f"changed: {smaller ^ SMALLER_THAN_PUBLISHED}"
+    assert larger == LARGER_THAN_PUBLISHED, f"changed: {larger ^ LARGER_THAN_PUBLISHED}"
+
+
+def test_every_shipped_unit_has_both_a_covering_and_an_interior_set():
+    """Area is bounded, not guessed, so both sets must be present for every unit."""
+    for kind_of_unit, expected in (("areas", 66), ("ecoregions", 17)):
+        table = ices._unit_table(kind_of_unit, 10)
+        covering = {c for c, k in table if k == "covering"}
+        interior = {c for c, k in table if k == "interior"}
+        assert len(covering) == expected, f"{kind_of_unit}: {len(covering)} covering sets"
+        assert interior <= covering, f"{kind_of_unit}: an interior set with no covering set"
+        # A unit small enough to have no wholly-interior cell is possible but should
+        # be rare; flag it rather than assert it away.
+        assert len(interior) >= expected - 2, (
+            f"{kind_of_unit}: only {len(interior)} of {expected} have interior cells"
+        )
