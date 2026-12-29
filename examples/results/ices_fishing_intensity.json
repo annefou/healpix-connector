@@ -97,21 +97,21 @@
   "ecoregion_agreement": {
     "depth": 11,
     "c_squares": 34038,
-    "assigned_by_us": 33304,
-    "unassigned_by_us": 734,
-    "agree": 33085,
-    "disagree": 219,
-    "agreement_pct": 99.342,
-    "agreement_pct_before_respelling": 96.586,
-    "lost_to_the_spelling_alone": 918,
+    "assigned_by_us": 34027,
+    "unassigned_by_us": 11,
+    "agree": 33804,
+    "disagree": 223,
+    "agreement_pct": 99.345,
+    "agreement_pct_before_respelling": 96.52,
+    "lost_to_the_spelling_alone": 961,
     "disagreements": {
-      "Greater North Sea -> Celtic Seas": 199,
+      "Greater North Sea -> Celtic Seas": 203,
       "Norwegian Sea -> Celtic Seas": 9,
       "Greater North Sea -> Bay of Biscay and the Iberian Coast": 6,
       "Norwegian Sea -> Barents Sea": 4,
       "Faroes -> Celtic Seas": 1
     },
-    "disagreeing_cells_on_a_boundary": 214
+    "disagreeing_cells_on_a_boundary": 223
   },
   "rectangle_delivery": {
     "depth": 11,

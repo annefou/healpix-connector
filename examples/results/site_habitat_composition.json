@@ -9,36 +9,36 @@
   "sites": {
     "XX0000001": {
       "name": "Synthetic coastal site",
-      "cells_covering": 110,
+      "cells_covering": 126,
       "cells_interior": 60,
       "area_lower_km2": 2432.182,
-      "area_upper_km2": 4459.001,
+      "area_upper_km2": 5107.583,
       "composition_fraction": {
-        "Woodland": 0.455336,
-        "Marine benthic": 0.227082,
-        "Coastal dune": 0.169735,
-        "Wetland": 0.09399,
-        "Grassland": 0.053857
+        "Woodland": 0.455387,
+        "Coastal dune": 0.198735,
+        "Marine benthic": 0.198091,
+        "Wetland": 0.100805,
+        "Grassland": 0.046981
       },
-      "composition_from_rollup_max_abs_diff": 4.58e-16,
+      "composition_from_rollup_max_abs_diff": 2.498e-16,
       "area_bracket_by_depth": {
         "8": {
           "lower_km2": 0.0,
-          "upper_km2": 6485.82,
-          "bracket_km2": 6485.82,
-          "cells": 10
+          "upper_km2": 9080.148,
+          "bracket_km2": 9080.148,
+          "cells": 14
         },
         "10": {
           "lower_km2": 2432.182,
-          "upper_km2": 4459.001,
-          "bracket_km2": 2026.819,
-          "cells": 110
+          "upper_km2": 5107.583,
+          "bracket_km2": 2675.401,
+          "cells": 126
         },
         "12": {
           "lower_km2": 3453.192,
-          "upper_km2": 3959.897,
-          "bracket_km2": 506.705,
-          "cells": 1563
+          "upper_km2": 4132.177,
+          "bracket_km2": 678.984,
+          "cells": 1631
         }
       }
     }

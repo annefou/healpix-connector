@@ -333,35 +333,20 @@ def test_parent_area_rejects_more_parts_than_the_code_has():
         ices.parent_area("27.7.g", 4)
 
 
-# The ten areas whose published figure our bounds do not contain, measured
-# 2026-12-29 at depth 10. Two different causes, only one of them established.
-#
-# Ours smaller (8): island-rich coastal units. These polygons encode archipelagos
-# as holes -- 27.3.d.29 has a part with 9,655 rings -- so we measure water area
-# while ICES's figure follows the outer boundary. Checked directly: dropping the
-# holes moves 27.3.d.29 from 29,267-36,442 to 46,901-59,507 km2, and ICES
-# publishes 47,083, so the outer-only bounds contain it and ours do not. The
-# islands are about 23,065 km2. Arguably the water area is the more useful number
-# for a marine assessment, but it is not the same number.
-#
-# Ours larger (2): 27.1.b and 27.2.b.2, the two most northern areas, by 3.2% and
-# 3.7%. Not explained. Our lower bound counts only cells wholly inside, so it
-# cannot exceed the true area, which means ICES's figure is below the true area
-# rather than ours above it. A projection effect in ICES's own computation is the
-# obvious suspect and has not been confirmed. See issue #29.
-SMALLER_THAN_PUBLISHED = {
-    "27.3.a.20", "27.3.c.22", "27.3.d.27", "27.3.d.29",
-    "27.3.d.30", "27.3.d.31", "27.3.d.32", "27.5.a.2",
-}
-LARGER_THAN_PUBLISHED = {"27.1.b", "27.2.b.2"}
+def test_area_bounds_bracket_every_published_figure():
+    """Our bounded area contains ICES's own Area_km2 for all 66 areas.
 
+    This is the check that found two bugs in `sites`, so it is worth saying what
+    it can do. The bounds come from counting cells; ICES's figure comes from a
+    signed shoelace over the polygon's rings. The two share no code, so when ten
+    areas failed to bracket -- some with the lower bound above the figure, some
+    with the upper bound below it, both impossible for honest bounds -- the
+    arithmetic itself said something was wrong, and in which direction. See
+    tests/test_sites.py for the two causes.
 
-def test_area_bounds_against_the_published_figures():
-    """Which areas bracket ICES's own Area_km2, and which do not, exactly.
-
-    A characterisation test: it pins the current disagreement so that a change in
-    our method, or a revision upstream, fails loudly rather than silently shifting
-    a number this repository publishes.
+    It is a weak test of accuracy and a strong test of correctness: bounds this
+    wide would contain the figure even if the cell sets were somewhat off, but
+    they cannot contain it if the sets are wrong in the ways they were.
     """
     import csv
     from pathlib import Path
@@ -370,21 +355,15 @@ def test_area_bounds_against_the_published_figures():
     rows = [r for r in csv.DictReader(ln for ln in path.open() if not ln.startswith("#"))]
     assert len(rows) == 66
 
-    smaller, larger, bracketed = set(), set(), 0
+    outside = []
     for r in rows:
         lo, hi = float(r["lower_km2"]), float(r["upper_km2"])
         pub = float(r["published_km2"])
         assert lo <= hi, f"{r['code']}: lower bound above upper"
-        if lo <= pub <= hi:
-            bracketed += 1
-        elif pub > hi:
-            smaller.add(r["code"])
-        else:
-            larger.add(r["code"])
+        if not lo <= pub <= hi:
+            outside.append(f"{r['code']}: {lo:,.0f}-{hi:,.0f} vs {pub:,.0f}")
 
-    assert bracketed == 56, f"{bracketed} of 66 bracketed, expected 56"
-    assert smaller == SMALLER_THAN_PUBLISHED, f"changed: {smaller ^ SMALLER_THAN_PUBLISHED}"
-    assert larger == LARGER_THAN_PUBLISHED, f"changed: {larger ^ LARGER_THAN_PUBLISHED}"
+    assert not outside, "areas no longer bracketing their published figure: " + "; ".join(outside)
 
 
 def test_every_shipped_unit_has_both_a_covering_and_an_interior_set():
