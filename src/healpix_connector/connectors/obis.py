@@ -155,7 +155,7 @@ def search(region: Region, *, aphia_id: int | None = None, filters: dict | None 
 
 
 def dataset_metadata(dataset_id: str, session=None) -> dict:
-    """Title, citation, publisher and DOI of one OBIS dataset.
+    """Title, citation, licence, publisher and DOI of one OBIS dataset.
 
     Many datasets carry no DOI; the field is then ``None`` rather than a guess.
     """
@@ -168,4 +168,5 @@ def dataset_metadata(dataset_id: str, session=None) -> dict:
     return {"dataset_id": dataset_id, "title": top.get("title"), "doi": top.get("doi"),
             "citation": top.get("citation"), "url": top.get("url"),
             "published": top.get("published"),
+            "license": top.get("intellectualrights"),
             "institutes": [i.get("name") for i in (top.get("institutes") or [])]}

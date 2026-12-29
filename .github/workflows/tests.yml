@@ -60,5 +60,5 @@ jobs:
       - run: pip install build && python -m build
       # The CPU build of torch: the default one brings several GB of CUDA libraries.
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install "$(ls dist/*.whl)[biodiversity,convert,test]"
+      - run: pip install "$(ls dist/*.whl)[biodiversity,convert,cube,geoparquet,test]"
       - run: pytest -q -rs

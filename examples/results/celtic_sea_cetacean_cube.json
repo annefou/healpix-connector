@@ -1,0 +1,45 @@
+{
+  "bbox": [
+    -11.0,
+    48.0,
+    -5.0,
+    52.0
+  ],
+  "taxon": "Cetacea (AphiaID 2688)",
+  "retrieved_at": "2026-12-29T20:36:01+00:00",
+  "records_read": 30778,
+  "records_kept": 30764,
+  "left_out": {
+    "no date": 14
+  },
+  "rows_stored": 17428,
+  "seconds": {
+    "read": 8.53,
+    "build": 0.89
+  },
+  "grids": {
+    "HEALPix depth 10": {
+      "rows": 58236,
+      "records": 30764,
+      "seconds": 1.8,
+      "certain": 1842,
+      "unknown": 28252,
+      "rows_only_possible": 48845
+    },
+    "EEA 10 km": {
+      "rows": 23815,
+      "records": 30764,
+      "seconds": 0.15,
+      "certain": 1962,
+      "unknown": 28252,
+      "rows_only_possible": 15706,
+      "records_in_the_wrong_square": 0
+    },
+    "EEA 1 km": {
+      "rows": 14123,
+      "records": 30764,
+      "seconds": 0.23,
+      "records_in_the_wrong_square": 0
+    }
+  }
+}
