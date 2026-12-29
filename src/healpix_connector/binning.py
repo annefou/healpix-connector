@@ -273,6 +273,7 @@ class CategoryStats:
 
     @property
     def n_cells(self) -> int:
+        """Number of cells that received a value."""
         return int(self.cell_ids.size)
 
     @property

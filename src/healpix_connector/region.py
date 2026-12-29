@@ -16,6 +16,11 @@ from healpix_connector.conventions import ELLIPSOID
 
 @dataclass(frozen=True)
 class Region:
+    """An area to query: a bounding box, a polygon or a set of cells.
+
+    Build one with :meth:`from_bbox`, :meth:`from_polygon` or :meth:`from_cells`.
+    """
+
     kind: str  # "bbox" | "polygon" | "cells"
     bbox: tuple[float, float, float, float] | None = None  # lon_min, lat_min, lon_max, lat_max
     polygon: tuple[tuple[float, float], ...] | None = None  # (lon, lat) vertices, not closed
@@ -24,12 +29,17 @@ class Region:
 
     @classmethod
     def from_bbox(cls, lon_min, lat_min, lon_max, lat_max) -> "Region":
+        """A lon/lat box in degrees. It cannot cross the antimeridian."""
         if not (lon_min < lon_max and lat_min < lat_max):
             raise ValueError("bbox must be (lon_min, lat_min, lon_max, lat_max) with min < max")
         return cls("bbox", bbox=(float(lon_min), float(lat_min), float(lon_max), float(lat_max)))
 
     @classmethod
     def from_polygon(cls, vertices) -> "Region":
+        """One ring of (lon, lat) vertices in degrees, closed or not, without holes.
+
+        For holes or several parts, use ``sites.from_geojson``.
+        """
         v = [(float(x), float(y)) for x, y in vertices]
         if len(v) > 1 and v[0] == v[-1]:
             v = v[:-1]
@@ -39,6 +49,7 @@ class Region:
 
     @classmethod
     def from_cells(cls, cell_ids, depth: int) -> "Region":
+        """A set of NESTED WGS84 cell ids, all at ``depth``."""
         ids = np.unique(np.asarray(cell_ids, dtype=np.uint64))
         if ids.size == 0:
             raise ValueError("empty cell set")
@@ -78,6 +89,7 @@ class Region:
 
     # ------------------------------------------------------------ exact test
     def contains(self, lon, lat) -> np.ndarray:
+        """Boolean mask of the points that lie inside the region (degrees, WGS84)."""
         lon = np.asarray(lon, dtype=np.float64)
         lat = np.asarray(lat, dtype=np.float64)
         if self.kind == "bbox":

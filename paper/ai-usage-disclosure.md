@@ -18,8 +18,8 @@ one in particular should be read carefully before it is signed.
 Development used **Claude Code**, Anthropic's command line coding assistant.
 
 CONFIRM: the full list of model versions. The repository records only one. Twelve
-commits, all dated 4 November 2026, carry `Co-Authored-By: Claude Opus 5.5`. The
-other 102 commits carry no trailer, so the history does not say which model was
+commits, all dated 4 November 2026, carry `Co-Authored-By: Claude Opus 5.5`. Up to
+29 December 2026 (`fba691b`) the other 112 commits carry no trailer, so the history does not say which model was
 used for them, and the sessions themselves are not in the repository. The author
 is the only person who can state what was used between 21 September and 29
 December 2026. Do not let this draft guess it.
@@ -34,14 +34,14 @@ notebooks under `notebooks/`, the documentation, and the drafting of this paper.
 There is no part of the package to which it did not contribute.
 
 It is **not** used at runtime. The package contains no model call, no inference
-step and no LLM in any pipeline: the command line interface and the MCP server
-are thin wrappers over library functions, which is a design constraint recorded
-in the repository's own contributor guidance rather than an afterthought.
+step and no LLM in any pipeline. That is a design constraint recorded in the
+repository's own guidance rather than an afterthought.
 
 ## Human review and validation
 
-Every change reached `main` through a pull request opened for review and merged
-by the author. No commit was pushed to `main` directly.
+Early development, between 21 September and 4 November 2026, included 29 commits
+made directly on `main`. Every later change reached `main` through a pull request
+merged by the author.
 
 The validation that matters for a scientific claim was done against numbers
 published by an outside authority, not against the package's own output:
@@ -65,7 +65,7 @@ published by an outside authority, not against the package's own output:
   the documented unit, neither of which is stated in the data's own
   specification.
 
-The test suite stands at 274 tests. Several regression tests were verified by
+The test suite stood at 308 passing tests on 29 December 2026. Several regression tests were verified by
 reintroducing the defect they describe and confirming that they fail, rather than
 by assuming that a passing test proves anything.
 
@@ -94,8 +94,8 @@ assistant proposed:
   extract, and nothing restricted enters the repository. Protected Planet was
   rejected as a source on these grounds, because its terms bar sub-licensing
   within derivative works.
-- Library first. The command line interface and MCP server wrap library
-  functions, and no LLM appears in any pipeline.
+- Library first. Every operation is a Python function, and no LLM appears in any
+  pipeline.
 - Tutorials belong in this repository; scientific use cases belong in their own
   repositories, so that the library's documentation does not become the argument
   for a particular result.

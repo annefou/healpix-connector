@@ -78,6 +78,7 @@ class TraitTable:
 
     @property
     def unplaced(self) -> int:
+        """Number of measurements without a cell."""
         return sum(1 for r in self.records if r.get("cell") is None)
 
     def cells(self) -> np.ndarray:

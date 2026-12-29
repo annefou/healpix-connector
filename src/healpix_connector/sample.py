@@ -53,6 +53,7 @@ class Source:
 
     @property
     def has_time(self) -> bool:
+        """Whether the source has a time axis, rather than one period."""
         return self.time_bounds is not None
 
     @cached_property

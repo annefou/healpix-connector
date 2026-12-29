@@ -42,6 +42,7 @@ SERVICE_FILE = Path(__file__).with_name("climatedt_gen2.json")
 
 
 def load_service(path: Path | None = None) -> dict:
+    """The measured facts about the service, from ``climatedt_gen2.json`` or ``path``."""
     return json.loads(Path(path or SERVICE_FILE).read_text())
 
 
@@ -89,6 +90,8 @@ def to_monthly_units(param: str, values: np.ndarray, year: int, month: int,
 
 @dataclass(frozen=True)
 class YearOfMonths:
+    """Twelve monthly means of each parameter for one year, on WGS84 cells."""
+
     year: int
     cell_ids: np.ndarray
     values: dict          # param -> (12, n) array in the units of ``units``
@@ -184,6 +187,7 @@ class MonthlyStreamSampler:
                 time.sleep(60 * (attempt + 1))
 
     def year(self, year: int) -> YearOfMonths:
+        """Fetch, check and resample the twelve monthly means of ``year``."""
         import eccodes
 
         self.local_dir.mkdir(parents=True, exist_ok=True)

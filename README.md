@@ -4,6 +4,46 @@ Connect existing data repositories to the [HEALPix](https://healpix.sourceforge.
 
 Every value it returns states its **support** (HEALPix depth), its **valid time** and its **uncertainty**, together with the identifiers needed to cite and reproduce it.
 
+## Why it exists
+
+Biodiversity studies combine species records with environmental data, and the two rarely share a
+grid. Joining them by hand hides choices that change the result: a record known to within 5 km is
+read against a 1 km pixel, a 2020 observation is matched to a 1981-2010 climate, or cells that
+shrink towards the poles are counted as if they were equal.
+
+healpix-connector puts both on one equal-area grid and keeps those choices visible in the result.
+It is for ecologists and biodiversity data scientists who work in Python, and for people who
+report areas or indicators on official grids such as the EEA reference grid or ICES rectangles.
+
+It does not correct for where people looked: equal-area cells remove area bias, not sampling bias.
+
+## Installation
+
+The package needs Python 3.11 or later. It is not on PyPI yet, so install it from GitHub:
+
+```bash
+pip install "healpix-connector[biodiversity] @ git+https://github.com/annefou/healpix-connector"
+```
+
+| Extra | Adds |
+|---|---|
+| none | regions, sites, area indicators, ICES units, TRY trait exports |
+| `biodiversity` | the GBIF, OBIS and Darwin Core Archive connectors |
+| `convert` | environmental sources, matching and reporting grids (installs PyTorch, a large download) |
+
+Combine extras with a comma: `[biodiversity,convert]`. To install a release, add its tag to the
+address, for example `@v0.3.0`.
+
+To get the exact versions we test with, use [pixi](https://pixi.sh) from a clone of the repository:
+
+```bash
+git clone https://github.com/annefou/healpix-connector
+cd healpix-connector
+pixi run -e test test
+```
+
+Climate DT also needs a DestinE account and the `climatedt` pixi environment.
+
 ## What it does
 
 - **Occurrence connectors.** Read records from GBIF, OBIS and any Darwin Core Archive for a
@@ -60,8 +100,8 @@ taxonomy WoRMS, datasets 10, retrieved 2026-12-26
 
 ## Tutorials
 
-Rendered at **<https://annefou.github.io/healpix-connector/>**.
-
+Rendered at **<https://annefou.github.io/healpix-connector/>**, with the
+[API reference](docs/api/index.md).
 
 `notebooks/` teaches the library, one short notebook at a time, each needing nothing but a
 network connection. Start with
@@ -120,14 +160,13 @@ apart they are: `examples/results/ices_fishing_intensity.json`.
 
 ## Design principles
 
-- **Library first.** Everything is a Python function; a CLI and an MCP server are thin layers on top. Nothing requires an LLM.
+- **Library first.** Everything is a Python function, and nothing requires an LLM.
 - **Built on GRID4EARTH tools**: [healpix-geo](https://github.com/GRID4EARTH/healpix-geo), [healpix-resample](https://github.com/GRID4EARTH/healpix-resample), [healpix-convert](https://github.com/GRID4EARTH/healpix-convert). Generic improvements go upstream to them; what is held here temporarily, and the issues asking for it, are listed in [`docs/upstream-issues.md`](docs/upstream-issues.md).
 
-## Development
+## Contributing and support
 
-```bash
-pixi run -e test test
-```
+Questions, bug reports and pull requests are welcome: see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Changes between versions are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## How to cite
 
