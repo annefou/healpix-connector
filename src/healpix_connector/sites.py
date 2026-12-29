@@ -93,29 +93,66 @@ def _ring_cells(ring, depth: int):
     return ids, ids[np.asarray(full, dtype=bool)]
 
 
-def _polygon_cells(rings, depth: int):
-    """One GeoJSON polygon: outer ring minus its holes."""
-    outer, outer_full = _ring_cells(rings[0], depth)
-    if len(rings) == 1:
-        return outer, outer_full
-    holed = [_ring_cells(r, depth) for r in rings[1:]]
-    # a cell is in the site if the outer ring covers it and no hole touches it
-    touched = np.unique(np.concatenate([c for c, _ in holed])) if holed else np.empty(0, np.uint64)
-    keep = ~np.isin(outer, touched)
-    return outer[keep], outer_full[~np.isin(outer_full, touched)]
-
-
 def _geometry_cells(geom: dict, depth: int):
+    """(covering cells, wholly-inside cells) of a Polygon or MultiPolygon.
+
+    Holes are subtracted over the whole geometry, not part by part, and the two
+    sets use opposite rules. Both points were found by checking ICES's areas
+    against the figures ICES publishes for them, and each was wrong in its own
+    direction.
+
+    *Across parts.* A hole need not live in the part its shell does. ICES area
+    27.1.b arrives as 151 parts whose outer rings total 1,654,007 km2 and whose
+    inner rings total 106,669 km2 -- Novaya Zemlya and Franz Josef Land are
+    encoded as holes of parts whose own shells are 12 km2 in total, a hole far
+    larger than the ring that nominally contains it. It is odd but it is legal,
+    and ICES's own area is a signed sum over every ring, so the islands have to
+    come off whatever part they are filed under. Subtracting per part left them
+    in and made 27.1.b 3.2% too large.
+
+    *Touched versus wholly inside.* A cell that a hole merely clips is still
+    mostly water, so it belongs in the covering set; only a cell swallowed whole
+    by a hole does not. Dropping every touched cell instead made the opposite
+    error, because at depth 10 a cell is 41 km2 and an islet of 0.5 km2 would
+    take all of it: ICES area 27.3.d.29 has 9,654 holes in one part and came out
+    at 29,267-36,442 km2 against a true 47,083.
+
+    So: a cell covers the site if an outer ring touches it and no hole contains
+    it, and lies wholly inside if an outer ring contains it and no hole touches
+    it. The two bounds stay on the correct sides of the truth by construction.
+    """
     kind = (geom or {}).get("type")
     if kind == "Polygon":
-        return _polygon_cells(geom["coordinates"], depth)
-    if kind == "MultiPolygon":
-        parts = [_polygon_cells(p, depth) for p in geom["coordinates"]]
-        allc = np.unique(np.concatenate([c for c, _ in parts]))
-        full = np.unique(np.concatenate([f for _, f in parts])) if parts else np.empty(0, np.uint64)
-        # a cell wholly inside one part is wholly inside the site
-        return allc, np.intersect1d(allc, full, assume_unique=False)
-    raise ValueError(f"expected Polygon or MultiPolygon, got {kind!r}")
+        parts = [geom["coordinates"]]
+    elif kind == "MultiPolygon":
+        parts = geom["coordinates"]
+    else:
+        raise ValueError(f"expected Polygon or MultiPolygon, got {kind!r}")
+
+    shell_touch, shell_in, hole_touch, hole_in = [], [], [], []
+    for part in parts:
+        if not part:
+            continue
+        touch, inside = _ring_cells(part[0], depth)
+        shell_touch.append(touch)
+        shell_in.append(inside)
+        for ring in part[1:]:
+            touch, inside = _ring_cells(ring, depth)
+            hole_touch.append(touch)
+            hole_in.append(inside)
+
+    def _union(chunks):
+        return (np.unique(np.concatenate(chunks)) if chunks
+                else np.empty(0, dtype=np.uint64))
+
+    outer_touch, outer_in = _union(shell_touch), _union(shell_in)
+    holed_touch, holed_in = _union(hole_touch), _union(hole_in)
+
+    covering = outer_touch[~np.isin(outer_touch, holed_in)]
+    interior = outer_in[~np.isin(outer_in, holed_touch)]
+    # A cell cannot lie wholly inside the site without also covering it.
+    interior = interior[np.isin(interior, covering)]
+    return covering, interior
 
 
 def _pick(props: dict, candidates, fallback: str) -> str:

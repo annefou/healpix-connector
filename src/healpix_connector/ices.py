@@ -34,7 +34,9 @@ Reference layer, CC-BY-4.0:
 
 from __future__ import annotations
 
+import gzip
 import re
+from pathlib import Path
 
 import numpy as np
 from healpix_geo import nested
@@ -89,14 +91,23 @@ def rectangle_name(lon: float, lat: float) -> str:
     The west and south edges belong to the rectangle, the east and north edges to
     the next one, which is the usual half-open convention and matches ICES's own
     WEST/SOUTH/EAST/NORTH fields.
+
+    ``lon`` is accepted in either ``[-180, 180)`` or ``[0, 360)``, because
+    ``healpix_geo``'s ``healpix_to_lonlat`` and ``vertices`` return the latter and
+    this grid is specified in the former. Without that, every cell west of
+    Greenwich raised here while :func:`cells_to_rectangles`, which wraps its own
+    input, answered correctly for the same point: 352.517 is -7.5, which is 29E2.
     """
-    column, row = _column_of_lon(lon), _row_of_lat(lat)
+    wrapped = lon - 360.0 if lon > 180.0 else lon
+    column, row = _column_of_lon(wrapped), _row_of_lat(lat)
     if not 0 <= row <= MAX_ROW - 1:
         raise ValueError(
             f"latitude {lat} is outside the ICES rectangle grid "
             f"({SOUTH_ORIGIN} to {SOUTH_ORIGIN + MAX_ROW * ROW_HEIGHT})"
         )
     if not 0 <= column <= MAX_COLUMN:
+        # Report what the caller passed, not the wrapped value: a complaint about
+        # -160 for an argument of 200 reads as a bug in here rather than in the call.
         raise ValueError(
             f"longitude {lon} is outside the ICES rectangle grid "
             f"({WEST_ORIGIN} to {WEST_ORIGIN + (MAX_COLUMN + 1) * COLUMN_WIDTH})"
@@ -221,3 +232,160 @@ def aggregate(stats, names: list[str] | None = None):
     for n, j in index.items():
         covered[j] = totals[j] / (rectangle_area_km2(n) * 1e6)
     return names, mean, covered
+
+
+# --- Areas and ecoregions -------------------------------------------------
+#
+# Statistical rectangles are a formula, so the code above is a codec and ships no
+# data. Areas and ecoregions are not: `27.3.d.27` is defined by legal text and
+# cannot be derived from a coordinate, so the boundaries have to be stored. They
+# are stored as cell sets rather than polygons because the polygons are enormous
+# -- one ecoregion is 7.3 MB, 2152 rings, 178,098 points, tracing every fjord --
+# while the same boundary at depth 10 is a few kilobytes. See
+# scripts/build_ices_mocs.py, which builds them, and docs/upstream-issues.md.
+
+_MOC_DEPTH = 29  # RangeMOCIndex expresses ranges at this depth, whatever the cells' own
+
+_UNIT_FILES = {
+    "areas": "ices_areas_d{depth}.csv.gz",
+    "ecoregions": "ices_ecoregions_d{depth}.csv.gz",
+}
+
+_unit_cache: dict[tuple[str, int], dict] = {}
+
+
+def _unit_table(kind_of_unit: str, boundary_depth: int):
+    """``{code: (starts, ends)}`` for one unit system, each sorted by start.
+
+    Kept per unit rather than as one flat table. A flat table with one
+    ``searchsorted`` would be faster and is wrong: the units themselves do not
+    overlap, but their *covering* sets do, because a covering set holds every cell
+    the boundary touches and adjacent units share those cells. Their ranges
+    therefore interleave, and the last range beginning at or before a cell is not
+    always the range containing it -- 50N 7.5W landed in Celtic Seas' range while a
+    later-starting Oceanic north-east Atlantic range won the search and answered
+    "outside".
+    """
+    key = (kind_of_unit, boundary_depth)
+    if key in _unit_cache:
+        return _unit_cache[key]
+
+    name = _UNIT_FILES[kind_of_unit].format(depth=boundary_depth)
+    path = Path(__file__).parent / "data" / name
+    if not path.exists():
+        raise FileNotFoundError(
+            f"{name} is not present. ICES {kind_of_unit} are stored, not computed; "
+            f"build them with scripts/build_ices_mocs.py --layer "
+            f"ICES_{'Areas' if kind_of_unit == 'areas' else 'Ecoregions'} "
+            f"--depth {boundary_depth}"
+        )
+
+    per: dict[tuple[str, str], list[tuple[int, int]]] = {}
+    with gzip.open(path, "rt") as fh:
+        for line in fh:
+            if line.startswith("#") or line.startswith("code,"):
+                continue
+            code, kind, lo, hi = line.rstrip("\n").split(",")
+            per.setdefault((code, kind), []).append((int(lo), int(hi)))
+
+    out: dict[tuple[str, str], tuple[np.ndarray, np.ndarray]] = {}
+    for k, pairs in per.items():
+        arr = np.asarray(sorted(pairs), dtype="uint64")
+        out[k] = (arr[:, 0].copy(), arr[:, 1].copy())
+    _unit_cache[key] = out
+    return out
+
+
+def _in_ranges(at29: np.ndarray, starts: np.ndarray, ends: np.ndarray) -> np.ndarray:
+    """Which of ``at29`` fall in one unit's own ranges, which are disjoint and sorted."""
+    i = np.searchsorted(starts, at29, side="right") - 1
+    ok = i >= 0
+    if not ok.any():
+        return ok
+    j = np.clip(i, 0, ends.size - 1)
+    return ok & (at29 < ends[j])
+
+
+def _cells_to_units(cell_ids, depth: int, kind_of_unit: str, boundary_depth: int = 10):
+    """One unit per cell: interior decides, and a boundary cell falls back to cover.
+
+    Interior membership is unique, because interiors of units that do not overlap
+    cannot share a cell. Covering membership is not: on a shared boundary a cell
+    belongs to both neighbours, and about one cell in twenty is a boundary cell at
+    depth 10. Those are resolved by taking the first code in sort order, which is
+    arbitrary but deterministic; :func:`units_touching` reports all of them, and is
+    the honest answer where the boundary matters.
+    """
+    table = _unit_table(kind_of_unit, boundary_depth)
+    cells = np.asarray(cell_ids, dtype="uint64")
+    # Ranges are depth-29 indices, so a cell finer than the stored boundary falls
+    # inside its ancestor's range and needs no separate boundary set. The answer is
+    # then exactly its ancestor's: a depth-13 query does not resolve the boundary to
+    # 800 m, it still resolves it to the stored depth.
+    at29 = cells << np.uint64(2 * (_MOC_DEPTH - depth))
+
+    out = np.full(cells.size, "", dtype=object)
+    unset = np.ones(cells.size, dtype=bool)
+
+    for kind in ("interior", "covering"):
+        for code in sorted({c for c, k in table if k == kind}):
+            if not unset.any():
+                break
+            starts, ends = table[(code, kind)]
+            hit = unset & _in_ranges(at29, starts, ends)
+            out[hit] = code
+            unset &= ~hit
+    return out.astype(str)
+
+
+def units_touching(cell_ids, depth: int, kind_of_unit: str, *,
+                   boundary_depth: int = 10) -> list[list[str]]:
+    """Every unit whose boundary covers each cell, so shared boundaries are visible.
+
+    A cell on the boundary between two areas belongs to both. :func:`cells_to_areas`
+    has to pick one; this does not.
+    """
+    table = _unit_table(kind_of_unit, boundary_depth)
+    cells = np.asarray(cell_ids, dtype="uint64")
+    at29 = cells << np.uint64(2 * (_MOC_DEPTH - depth))
+    found: list[list[str]] = [[] for _ in range(cells.size)]
+    for code in sorted({c for c, k in table if k == "covering"}):
+        starts, ends = table[(code, "covering")]
+        for i in np.flatnonzero(_in_ranges(at29, starts, ends)):
+            found[int(i)].append(code)
+    return found
+
+
+def cells_to_areas(cell_ids: np.ndarray, depth: int, *,
+                   boundary_depth: int = 10) -> np.ndarray:
+    """The ICES area (``27.3.d.27``) each cell falls in, ``""`` where none does.
+
+    Areas, not rectangles, are the unit fisheries advice is given in: a stock
+    assessment is for ``27.3.d.27``. Use :func:`parent_area` to roll up.
+
+    ``depth`` is the cells' own depth; ``boundary_depth`` is the depth the
+    boundaries are stored at, and the finest the answer can be.
+    """
+    return _cells_to_units(cell_ids, depth, "areas", boundary_depth)
+
+
+def cells_to_ecoregions(cell_ids: np.ndarray, depth: int, *,
+                        boundary_depth: int = 10) -> np.ndarray:
+    """The ICES ecoregion each cell falls in, ``""`` where none does.
+
+    ``depth`` is the cells' own depth; ``boundary_depth`` is the depth the
+    boundaries are stored at, and the finest the answer can be.
+    """
+    return _cells_to_units(cell_ids, depth, "ecoregions", boundary_depth)
+
+
+def parent_area(code: str, parts: int) -> str:
+    """``27.3.d.27`` to ``27.3.d`` (``parts=3``), ``27.3`` (2), ``27`` (1).
+
+    The hierarchy is in the code, so rolling up is a string operation and needs no
+    second boundary set. That is only true because the shipped areas are leaves.
+    """
+    bits = str(code).split(".")
+    if parts < 1 or parts > len(bits):
+        raise ValueError(f"{code!r} has {len(bits)} parts; asked for {parts}")
+    return ".".join(bits[:parts])

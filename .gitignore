@@ -5,6 +5,9 @@ __pycache__/
 build/
 data/
 data/climatedt/
+# ...but the ICES boundaries under src/ are package data, not a download cache:
+# they are built rarely by scripts/build_ices_mocs.py and shipped in the wheel.
+!src/healpix_connector/data/
 dist/
 examples/results/*_store/
 

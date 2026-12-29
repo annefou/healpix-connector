@@ -204,3 +204,178 @@ def test_cells_to_rectangles_works_west_of_greenwich():
     clon = np.where(clon > 180.0, clon - 360.0, clon)
     expected = [ices.rectangle_name(float(a), float(b)) for a, b in zip(clon, np.asarray(clat))]
     assert got.tolist() == expected
+
+
+@pytest.mark.parametrize(
+    "name,lon_signed",
+    [("29E2", -7.5), ("39A0", -43.5), ("29F0", 0.5), ("39M8", 68.5)],
+)
+def test_rectangle_name_accepts_either_longitude_convention(name, lon_signed):
+    """`rectangle_name` takes [0, 360) as well as [-180, 180).
+
+    It is public and it is the function `healpix_to_lonlat`'s output flows into, so
+    rejecting [0, 360) made it raise on precisely the values the rest of the stack
+    produces. `cells_to_rectangles` wrapped its own input and so answered correctly
+    for the same point, which is how the asymmetry survived: 352.517 is -7.5.
+    """
+    lat = 50.0 if name.startswith("29") else 55.25
+    unsigned = lon_signed + 360.0 if lon_signed < 0 else lon_signed
+    assert ices.rectangle_name(lon_signed, lat) == ices.rectangle_name(unsigned, lat)
+
+
+def test_rectangle_name_agrees_with_cells_to_rectangles_unwrapped():
+    """The two paths agree on a cell centre taken straight from healpix-geo.
+
+    The existing round-trip test wraps the centre by hand before comparing, so it
+    could not see this. Here the centre goes in as `healpix_to_lonlat` returns it.
+    """
+    lons = np.array([-40.0, -7.5, -0.5, 0.5, 20.0])
+    lats = np.full(lons.size, 50.0)
+    depth = 10
+    cells = np.asarray(
+        nested.lonlat_to_healpix(lons, lats, np.uint8(depth), ellipsoid=ELLIPSOID),
+        dtype="uint64",
+    )
+    clon, clat = nested.healpix_to_lonlat(cells, np.uint8(depth), ellipsoid=ELLIPSOID)
+    direct = [
+        ices.rectangle_name(float(a), float(b))
+        for a, b in zip(np.asarray(clon, dtype=float), np.asarray(clat, dtype=float))
+    ]
+    assert ices.cells_to_rectangles(cells, depth).tolist() == direct
+
+
+def test_rectangle_name_still_rejects_a_longitude_off_the_grid():
+    """Wrapping is not a licence to accept anything.
+
+    200 wraps to -160, which is genuinely outside the grid's 44W, so it must still
+    raise -- and the message must quote 200, the value passed, not -160, or it
+    reads as a fault in here rather than in the call.
+    """
+    with pytest.raises(ValueError, match="200"):
+        ices.rectangle_name(200.0, 50.0)
+
+
+# --- areas and ecoregions ------------------------------------------------
+
+UNIT_POINTS = [
+    # (lon, lat, ICES area, ICES ecoregion) -- ICES's own codes for known positions.
+    (-7.5, 50.0, "27.7.g", "Celtic Seas"),
+    (4.0, 56.0, "27.4.b", "Greater North Sea"),
+    (35.0, 73.0, "27.1.b", "Barents Sea"),
+    (-3.0, 45.0, "27.8.b", "Bay of Biscay and the Iberian Coast"),
+]
+
+
+def _cells_at(points, depth=10):
+    lons = np.array([p[0] for p in points], dtype=float)
+    lats = np.array([p[1] for p in points], dtype=float)
+    return np.asarray(
+        nested.lonlat_to_healpix(lons, lats, np.uint8(depth), ellipsoid=ELLIPSOID),
+        dtype="uint64",
+    )
+
+
+def test_cells_to_areas_and_ecoregions_on_known_positions():
+    cells = _cells_at(UNIT_POINTS)
+    assert ices.cells_to_areas(cells, 10).tolist() == [p[2] for p in UNIT_POINTS]
+    assert ices.cells_to_ecoregions(cells, 10).tolist() == [p[3] for p in UNIT_POINTS]
+
+
+def test_a_land_cell_belongs_to_no_marine_unit():
+    cells = _cells_at([(5.0, 25.0)])  # central Sahara
+    assert ices.cells_to_areas(cells, 10).tolist() == [""]
+    assert ices.cells_to_ecoregions(cells, 10).tolist() == [""]
+
+
+def test_overlapping_covering_sets_do_not_hide_a_unit():
+    """50N 7.5W is in Celtic Seas, and a flat range table said it was outside.
+
+    Units do not overlap, but their covering sets do: a covering set holds every
+    cell the boundary touches, so neighbours share boundary cells and their ranges
+    interleave. One `searchsorted` over all ranges then returns the last range
+    beginning at or before the cell, which here was an Oceanic north-east Atlantic
+    range that does not contain it, while the Celtic Seas range that does began
+    earlier. Hence the per-unit table.
+    """
+    cells = _cells_at([(-7.5, 50.0)])
+    assert ices.cells_to_ecoregions(cells, 10).tolist() == ["Celtic Seas"]
+
+
+def test_units_touching_reports_every_unit_on_a_shared_boundary():
+    """Somewhere on the grid, a cell must belong to more than one covering set.
+
+    If nothing ever did, the fallback in `_cells_to_units` would be dead code and
+    the ambiguity it documents would not exist.
+    """
+    depth = 10
+    cells = np.asarray(
+        nested.lonlat_to_healpix(
+            np.linspace(-12.0, 30.0, 400), np.full(400, 56.0),
+            np.uint8(depth), ellipsoid=ELLIPSOID,
+        ),
+        dtype="uint64",
+    )
+    touching = ices.units_touching(cells, depth, "ecoregions")
+    assert max(len(t) for t in touching) >= 2, "no shared-boundary cell found"
+
+
+@pytest.mark.parametrize(
+    "code,parts,expected",
+    [("27.3.d.27", 3, "27.3.d"), ("27.3.d.27", 2, "27.3"), ("27.3.d.27", 1, "27"),
+     ("27.7.g", 2, "27.7")],
+)
+def test_parent_area_rolls_up_by_code(code, parts, expected):
+    assert ices.parent_area(code, parts) == expected
+
+
+def test_parent_area_rejects_more_parts_than_the_code_has():
+    with pytest.raises(ValueError):
+        ices.parent_area("27.7.g", 4)
+
+
+def test_area_bounds_bracket_every_published_figure():
+    """Our bounded area contains ICES's own Area_km2 for all 66 areas.
+
+    This is the check that found two bugs in `sites`, so it is worth saying what
+    it can do. The bounds come from counting cells; ICES's figure comes from a
+    signed shoelace over the polygon's rings. The two share no code, so when ten
+    areas failed to bracket -- some with the lower bound above the figure, some
+    with the upper bound below it, both impossible for honest bounds -- the
+    arithmetic itself said something was wrong, and in which direction. See
+    tests/test_sites.py for the two causes.
+
+    It is a weak test of accuracy and a strong test of correctness: bounds this
+    wide would contain the figure even if the cell sets were somewhat off, but
+    they cannot contain it if the sets are wrong in the ways they were.
+    """
+    import csv
+    from pathlib import Path
+
+    path = Path(ices.__file__).parent / "data" / "ices_areas_d10_areas.csv"
+    rows = [r for r in csv.DictReader(ln for ln in path.open() if not ln.startswith("#"))]
+    assert len(rows) == 66
+
+    outside = []
+    for r in rows:
+        lo, hi = float(r["lower_km2"]), float(r["upper_km2"])
+        pub = float(r["published_km2"])
+        assert lo <= hi, f"{r['code']}: lower bound above upper"
+        if not lo <= pub <= hi:
+            outside.append(f"{r['code']}: {lo:,.0f}-{hi:,.0f} vs {pub:,.0f}")
+
+    assert not outside, "areas no longer bracketing their published figure: " + "; ".join(outside)
+
+
+def test_every_shipped_unit_has_both_a_covering_and_an_interior_set():
+    """Area is bounded, not guessed, so both sets must be present for every unit."""
+    for kind_of_unit, expected in (("areas", 66), ("ecoregions", 17)):
+        table = ices._unit_table(kind_of_unit, 10)
+        covering = {c for c, k in table if k == "covering"}
+        interior = {c for c, k in table if k == "interior"}
+        assert len(covering) == expected, f"{kind_of_unit}: {len(covering)} covering sets"
+        assert interior <= covering, f"{kind_of_unit}: an interior set with no covering set"
+        # A unit small enough to have no wholly-interior cell is possible but should
+        # be rare; flag it rather than assert it away.
+        assert len(interior) >= expected - 2, (
+            f"{kind_of_unit}: only {len(interior)} of {expected} have interior cells"
+        )

@@ -146,3 +146,55 @@ def test_cells_of_no_sites_is_an_empty_uint64_set():
     out = sites.cells_of([])
     assert out.size == 0 and out.dtype == np.uint64
     assert sites.tag_records([], []) == []
+
+
+def test_a_hole_in_another_part_is_still_subtracted():
+    """A hole need not be filed under the part whose shell contains it.
+
+    ICES area 27.1.b arrives as 151 parts: one shell of 1,654,007 km2, and 150
+    whose own shells total 12 km2 but whose inner rings total 106,669 km2 --
+    Novaya Zemlya and Franz Josef Land, each a hole far larger than the ring that
+    nominally contains it. Odd but legal, and ICES's own published area is a
+    signed sum over every ring, so those islands have to come off. Subtracting
+    holes part by part left them in and made 27.1.b 3.2% larger than ICES's
+    figure, with the *lower* bound above it -- impossible for cells that are all
+    wholly inside, which is what gave the bug away.
+    """
+    big = square(-4, 40, -3, 41)
+    # A second part whose shell is tiny and whose hole bites into the first part.
+    decoy = square(-3.52, 40.52, -3.50, 40.54) + square(-3.8, 40.2, -3.2, 40.8)
+    geom = {"type": "MultiPolygon", "coordinates": [big, decoy]}
+
+    (whole,) = sites.from_geojson(
+        collection(feature({"type": "Polygon", "coordinates": big})), DEPTH)
+    (holed,) = sites.from_geojson(collection(feature(geom)), DEPTH)
+
+    assert holed.n_cells < whole.n_cells, "the hole in the other part was ignored"
+    assert holed.interior.size < whole.interior.size
+    # Nothing outside the shells appears, and the bite is really gone.
+    assert np.isin(holed.cell_ids, whole.cell_ids).all()
+
+
+def test_a_hole_smaller_than_a_cell_clips_the_interior_not_the_cover():
+    """Touched and wholly-inside are opposite rules, and must stay that way.
+
+    Dropping every cell a hole touches is the other way to get this wrong: at
+    depth 10 a cell is 41 km2, so an islet of 0.5 km2 would take all of it. ICES
+    area 27.3.d.29 encodes 9,654 islands as holes in one part and came out at
+    29,267-36,442 km2 against a true 47,083 -- the upper bound below the truth,
+    which an upper bound cannot be.
+    """
+    outer = square(-4, 40, -3, 41)
+    speck = [[[-3.5, 40.5], [-3.497, 40.5], [-3.497, 40.503], [-3.5, 40.503], [-3.5, 40.5]]]
+    geom = {"type": "Polygon", "coordinates": outer + speck}
+
+    (solid,) = sites.from_geojson(
+        collection(feature({"type": "Polygon", "coordinates": outer})), DEPTH)
+    (pricked,) = sites.from_geojson(collection(feature(geom)), DEPTH)
+
+    # The speck is far smaller than one cell, so it cannot swallow any cell whole.
+    assert pricked.n_cells == solid.n_cells, "a sub-cell hole removed a covering cell"
+    # But the cell it clips is no longer wholly inside the site.
+    assert pricked.interior.size == solid.interior.size - 1
+    lo, hi = pricked.area_bounds_km2()
+    assert lo < hi
