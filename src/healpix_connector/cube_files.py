@@ -38,6 +38,7 @@ from healpix_connector.dggs_zarr import CF_CONVENTIONS, cell_dataset, cf_grid_ma
 
 URL = "https://github.com/annefou/healpix-connector"
 PROCESS_RUN = "https://w3id.org/ro/wfrun/process/0.6"
+_SHARD_BYTES = 256 * 2**20  # uncompressed: what is held in memory to write one file
 _TERMS = {  # used in the crate, but not in the RO-Crate 1.1 vocabulary
     "sha256": "https://w3id.org/ro/terms/workflow-run#sha256",
     "creditText": "http://schema.org/creditText",
@@ -104,6 +105,7 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
 
     import xarray as xr
     import zarr
+    from zarr.codecs import ZstdCodec  # for the mostly empty arrays: twice as fast there, and smaller
 
     ids = sorted(cube.taxa)
     number = {k: i for i, k in enumerate(ids)}
@@ -149,8 +151,9 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
                        **(attrs or {})})
     first, last = int(cube.table["year"].min()), int(cube.table["year"].max())
     del ds.attrs["Conventions"]  # on the root only, as in healpix-convert, so that it cannot go stale
-    # CF time: each year from its first day to the first day of the next, which is excluded
-    starts = np.arange(first, last + 2).astype(str).astype("datetime64[Y]").astype("datetime64[ns]")
+    # CF time: each year from its first day to the first day of the next, which is excluded.
+    # In seconds, because nanoseconds only reach back to 1677 and there are older records.
+    starts = (np.arange(first, last + 2) - 1970).astype("datetime64[Y]").astype("datetime64[s]")
     ds = ds.assign_coords(
         taxon=("taxon", np.arange(len(ids), dtype=np.int32), names), **taxa,
         time=("time", starts[:-1], {"standard_name": "time", "bounds": "time_bnds"}),
@@ -164,36 +167,40 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
                                {"long_name": "records published in the cell, all years", "units": "1",
                                 "grid_mapping": "crs"})
 
+    # One chunk per taxon, so that a species is read alone, and many chunks per file
+    # (Zarr v3 sharding), so that thousands of species are not thousands of files.
+    shape = (len(ids), last - first + 1, len(total))
+    per_file = min(len(ids), max(1, _SHARD_BYTES // (4 * shape[1] * shape[2])))
     group = f"counts/{depth}"
     head = {"Conventions": CF_CONVENTIONS, **(root_attrs or {}), **(attrs or {}), "cube": {"depth": cube.depth, "left_out": cube.left_out},
             "provenance": cube.provenance}
     xr.Dataset(attrs=head).to_zarr(path, mode="w-", zarr_format=3, consolidated=False)
     for name, part in (("rows", rows), (group, ds)):
         encoding = {k: {"compressors": [_chunks(v)],
-                        "chunks": (1, v.shape[1]) if k == "records_all_years" else v.shape}
+                        **({"chunks": (1, v.shape[1]), "shards": v.shape} if k == "records_all_years"
+                           else {"chunks": v.shape})}
                     for k, v in part.variables.items() if v.ndim and v.dtype != object}
         if "time" in part:
             for k in ("time", "time_bnds"):
-                encoding[k].update(units="days since 1970-01-01", calendar="standard", dtype="int64")
+                encoding[k].update(units="days since 1970-01-01", calendar="proleptic_gregorian", dtype="int64")
         part.to_zarr(path, group=name, mode="a", zarr_format=3, consolidated=False, encoding=encoding)
 
     root = zarr.open_group(path, mode="a", zarr_format=3, use_consolidated=False)
-    shape = (len(ids), last - first + 1, len(total))
     at = (d["taxon_id"].map(number).to_numpy(), d["year"].to_numpy() - first,
           np.searchsorted(ds["cell_ids"].values, d["cell"].to_numpy(dtype=np.uint64)))
     for k, (col, label) in text.items():
         a = root[group].create_array(
-            k, shape=shape, chunks=(1, *shape[1:]), dtype=np.int32, fill_value=0,
-            compressors=[_chunks(np.empty(0, np.int32))], dimension_names=("taxon", "time", "cells"),
+            k, shape=shape, chunks=(1, *shape[1:]), shards=(per_file, *shape[1:]), dtype=np.int32, fill_value=0,
+            compressors=[ZstdCodec(level=3)], dimension_names=("taxon", "time", "cells"),
             attributes={"long_name": label, "units": "1", "grid_mapping": "crs",
                         "coordinates": " ".join(["cell_ids", "year", *taxa])})
         values = d[col].to_numpy(dtype=np.int32)
-        for i in range(shape[0]):  # one taxon at a time: the whole array may not fit in memory
-            mine = at[0] == i
+        for i in range(0, shape[0], per_file):  # one file at a time: the whole array may not fit in memory
+            mine = (at[0] >= i) & (at[0] < i + per_file)
             if values[mine].any():
-                block = np.zeros(shape[1:], dtype=np.int32)
-                block[at[1][mine], at[2][mine]] = values[mine]
-                a[i] = block
+                block = np.zeros((min(per_file, shape[0] - i), *shape[1:]), dtype=np.int32)
+                block[at[0][mine] - i, at[1][mine], at[2][mine]] = values[mine]
+                a[i:i + per_file] = block
     with warnings.catch_warnings():  # GRID4EARTH's stores use it too: without it, HTTP opens them empty
         warnings.filterwarnings("ignore", message="Consolidated metadata is currently not part")
         for part in (group, None):  # the level too, so that it opens on its own; the root last

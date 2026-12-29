@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from healpix_connector import __version__
-from healpix_connector.cells import assign_cells, footprint_cells
+from healpix_connector.cells import assign_cells, disc_cells
 from healpix_connector.conventions import (
     ELLIPSOID,
     INVERSE_FLATTENING,
@@ -165,10 +165,14 @@ class Cube:
             self._check_footprints(cell_area_m2(depth))
             lon, lat = self._positions()
             r = self.table["uncertainty_m"].to_numpy(dtype=float)
-            footprints = []
+            stored = self.table["cell"].to_numpy()
+            footprints, drawn = [], {}
             for i in np.flatnonzero(np.isfinite(r)):
-                cells = np.union1d(footprint_cells(lon[i], lat[i], r[i], depth)[0], own[i:i + 1])
-                footprints.append((i, cells, cells.size == 1))
+                key = (stored[i], r[i])  # several taxa often share one place and radius
+                if key not in drawn:
+                    cells = disc_cells(lon[i], lat[i], r[i], depth)
+                    drawn[key] = cells if own[i] in cells else np.append(cells, own[i])
+                footprints.append((i, drawn[key], drawn[key].size == 1))
         return self._counts(own, footprints, "cell")
 
     def on_grid(self, grid: ReportingGrid, *, uncertainty: bool = True):
@@ -249,6 +253,7 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
         raise ValueError(f"records from one source and taxonomy at a time, got {sorted(map(str, origins))}")
 
     left_out, rows, taxa = Counter(), [], {}
+    years = {}  # many records share a date, and reading one is slow
     for r in records:
         if str(r.get("occurrenceStatus") or "").strip().lower() == "absent":
             left_out["recorded as absent"] += 1
@@ -260,7 +265,10 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
         if taxon is None:
             left_out["no taxon"] += 1
             continue
-        year, why = _year(r)
+        when = str(r.get("eventDate")), str(r.get("year"))
+        if when not in years:
+            years[when] = _year(r)
+        year, why = years[when]
         if why:
             left_out[why] += 1
             continue

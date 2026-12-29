@@ -235,3 +235,22 @@ def test_an_empty_cube_or_an_unclear_licence_leaves_no_folder(tmp_path):
     with pytest.raises(ValueError, match="licence"):
         write(tmp_path / "x", datasets=[{"title": "C", "license": None}])
     assert not (tmp_path / "x").exists()
+
+
+def test_records_older_than_1677_can_be_saved(tmp_path):
+    folder = write(tmp_path / "x", cube.build([rec(date="1602-05-01"), rec()]))
+    ds = xr.open_zarr(folder / "cube.zarr", group="counts/10")
+    assert (ds["year"].values[0], ds["year"].values[-1]) == (1602, 2019)
+    assert [str(t)[:10] for t in ds["time_bnds"].values[0]] == ["1602-01-01", "1603-01-01"]
+    assert int(ds["records"].isel(time=0).sum()) == 1
+
+
+def test_many_taxa_do_not_make_many_files(tmp_path, monkeypatch):
+    c = cube.build([rec(taxon=k, date=f"{2000 + k % 3}") for k in range(40)])
+    monkeypatch.setattr(cube_files, "_SHARD_BYTES", 4 * 3 * 7)  # seven taxa of 3 years x 1 cell per file
+    store = write(tmp_path / "x", c) / "cube.zarr"
+    assert len([p for p in (store / "counts/10/records/c").rglob("*") if p.is_file()]) == 6
+    ds = xr.open_zarr(store, group="counts/10")
+    assert ds["records"].encoding["chunks"][0] == 1
+    assert (ds["records"].sum(("time", "cells")) == 1).all()
+    assert [int(ds["records"][k, k % 3, 0]) for k in range(40)] == [1] * 40

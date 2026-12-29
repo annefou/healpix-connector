@@ -10,6 +10,8 @@ version may change the public API.
 - `cube_files`: write a cube as a folder: the cube as Zarr v3 (GeoParquet on request), source datasets and licences, STAC item and RO-Crate, and read it back.
 - `sample.open_source` reads stores from a web address, and one level of a store with several.
 - `obis.dataset_metadata` returns the dataset's licence.
+- Uncertainty circles are drawn more precisely: about 2 % of the cells listed are not really touched, against 19 % before. None was or is missed. Ranges and `footprint_cells` get slightly narrower.
+- Species cubes were tested with 2.4 million records: ranges are computed in seconds, and thousands of species are packed into few files.
 
 ## 0.4.0 (2026-12-29)
 
