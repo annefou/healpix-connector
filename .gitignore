@@ -3,11 +3,12 @@
 .pytest_cache/
 __pycache__/
 build/
-data/
-data/climatedt/
-# ...but the ICES boundaries under src/ are package data, not a download cache:
-# they are built rarely by scripts/build_ices_mocs.py and shipped in the wheel.
-!src/healpix_connector/data/
+# Anchored to the repository root: this is the download cache, and an unanchored
+# `data/` matches a directory of that name at any depth. It silently swallowed
+# src/healpix_connector/data/ (the ICES boundaries, which are package data and
+# ship in the wheel) and then tests/data/ (the TRY fixture), and `git add` says
+# nothing when it skips an ignored file, so both looked committed and were not.
+/data/
 dist/
 examples/results/*_store/
 
