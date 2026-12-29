@@ -29,9 +29,10 @@ pip install "healpix-connector[biodiversity] @ git+https://github.com/annefou/he
 |---|---|
 | none | regions, sites, area indicators, ICES units, TRY trait exports |
 | `biodiversity` | the GBIF, OBIS and Darwin Core Archive connectors |
+| `cube` | species cubes, on any HEALPix level or the EEA grid, saved as Zarr v3 |
+| `geoparquet` | species cubes also saved as GeoParquet |
 | `convert` | environmental sources, matching and reporting grids (installs PyTorch, a large download) |
 
-For species cubes use `[cube]`, and add `geoparquet` to export them as GeoParquet too.
 Combine extras with a comma: `[biodiversity,convert]`. On Linux, `convert` installs the GPU build of
 PyTorch, which takes several GB. If you have no GPU, install the smaller CPU build first:
 `pip install torch --index-url https://download.pytorch.org/whl/cpu`. To install a release, add its tag to the
