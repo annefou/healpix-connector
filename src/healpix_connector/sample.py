@@ -154,7 +154,9 @@ def open_source(path, variable: str | None = None, *, group: str | None = None) 
 
     with warnings.catch_warnings():  # a local store without it is read file by file, which is fine
         warnings.filterwarnings("ignore", message="Failed to open Zarr store with consolidated metadata")
-        ds = xr.open_zarr(path, group=group, consolidated=None)
+        # times in seconds: nanoseconds, the default, cannot hold a year before 1678
+        ds = xr.open_zarr(path, group=group, consolidated=None,
+                          decode_times=xr.coders.CFDatetimeCoder(time_unit="s"))
     return from_dataset(ds, variable, label=str(path))
 
 

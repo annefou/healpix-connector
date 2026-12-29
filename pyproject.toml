@@ -28,11 +28,11 @@ dependencies = [
 # Occurrence connectors (GBIF, OBIS, Darwin Core archives).
 biodiversity = ["requests>=2.31", "pandas>=2.1"]
 # Species cubes: other grids (rasterio), and files as Zarr v3.
-cube = ["requests>=2.31", "pandas>=2.1", "rasterio>=1.3", "xarray>=2025.1", "zarr>=3"]
+cube = ["requests>=2.31", "pandas>=2.1", "rasterio>=1.3", "xarray>=2025.1.2", "zarr>=3"]
 # Species cubes also as GeoParquet, for QGIS, GeoPandas or DuckDB.
 geoparquet = ["pyarrow>=15"]
 # Environmental-source converters (GeoTIFF climatologies such as CHELSA, WorldClim).
-convert = ["healpix-resample>=2026.10.2", "rioxarray>=0.15", "xarray>=2024.1", "zarr>=2.17"]
+convert = ["healpix-resample>=2026.10.2", "rioxarray>=0.15", "xarray>=2025.1.2", "zarr>=2.17"]
 # Reserved for a planned MCP server, which does not exist yet.
 mcp = ["mcp>=1.2"]
 test = ["pytest>=8"]

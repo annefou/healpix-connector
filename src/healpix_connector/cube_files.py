@@ -205,7 +205,8 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
         warnings.filterwarnings("ignore", message="Consolidated metadata is currently not part")
         for part in (group, None):  # the level too, so that it opens on its own; the root last
             zarr.consolidate_metadata(root.store, path=part)
-    return xr.open_zarr(path, group=group, consolidated=False)
+    return xr.open_zarr(path, group=group, consolidated=False,
+                        decode_times=xr.coders.CFDatetimeCoder(time_unit="s"))
 
 
 def _sha256(path: Path) -> str:
@@ -341,6 +342,9 @@ def _readme(folder, cube, title, description, name, version, licence, datasets, 
             years, map_depth, software_version):
     parquet = ("| `counts.parquet` | The rows as GeoParquet, with a point per cell: opens in QGIS or DuckDB |\n"
                if (folder / "counts.parquet").exists() else "")
+    # xarray reads times in nanoseconds unless told otherwise, which start in 1677
+    old = (',\n             decode_times=xr.coders.CFDatetimeCoder(time_unit="s"))  # for years before 1678'
+           if years[0] < 1678 else ")")
     left = ", ".join(f"{v:,} ({k})" for k, v in cube.left_out.items()) or "none"
     (folder / "README.md").write_text(f"""# {title}
 
@@ -391,7 +395,7 @@ ending in `_total` add up all taxa and years, for maps.
 ```python
 import xarray as xr
 
-xr.open_zarr("cube.zarr", group="counts/{map_depth}")          # taxon, time and cell
+xr.open_zarr("cube.zarr", group="counts/{map_depth}"{old}          # taxon, time and cell
 
 from healpix_connector import cube_files
 from healpix_connector.reporting import ReportingGrid

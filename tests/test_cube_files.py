@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import json
+import sys
 
 import numpy as np
 import pytest
@@ -12,6 +13,7 @@ pytest.importorskip("rasterio")
 xr = pytest.importorskip("xarray")
 pytest.importorskip("zarr")
 
+from healpix_connector.sample import open_source
 from healpix_connector import cube, cube_files
 
 
@@ -237,9 +239,13 @@ def test_an_empty_cube_or_an_unclear_licence_leaves_no_folder(tmp_path):
     assert not (tmp_path / "x").exists()
 
 
-def test_records_older_than_1677_can_be_saved(tmp_path):
+def test_records_older_than_1678_can_be_saved_and_opened(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "cftime", None)  # it is optional, and hides the problem when present
     folder = write(tmp_path / "x", cube.build([rec(date="1602-05-01"), rec()]))
-    ds = xr.open_zarr(folder / "cube.zarr", group="counts/10")
+    assert "CFDatetimeCoder" in (folder / "README.md").read_text()
+    assert open_source(folder / "cube.zarr", "records_total", group="counts/10") is not None
+    ds = xr.open_zarr(folder / "cube.zarr", group="counts/10",
+                      decode_times=xr.coders.CFDatetimeCoder(time_unit="s"))
     assert (ds["year"].values[0], ds["year"].values[-1]) == (1602, 2019)
     assert [str(t)[:10] for t in ds["time_bnds"].values[0]] == ["1602-01-01", "1603-01-01"]
     assert int(ds["records"].isel(time=0).sum()) == 1
