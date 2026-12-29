@@ -47,3 +47,18 @@ jobs:
           cache: true
       # Offline: synthetic fields and recorded fixtures, no account and no download.
       - run: pixi run -e ${{ matrix.env }} test
+
+  # What a user gets from pip: the built wheel with its declared extras, in an
+  # environment pixi has not prepared. Catches a dependency missing from pyproject.toml.
+  pip-install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install build && python -m build
+      # The CPU build of torch: the default one brings several GB of CUDA libraries.
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install "$(ls dist/*.whl)[biodiversity,convert,test]"
+      - run: pytest -q -rs

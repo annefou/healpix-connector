@@ -12867,7 +12867,7 @@ packages:
   - numpy>=1.26
   - requests>=2.31 ; extra == 'biodiversity'
   - pandas>=2.1 ; extra == 'biodiversity'
-  - healpix-resample>=2026.7.0 ; extra == 'convert'
+  - healpix-resample>=2026.10.2 ; extra == 'convert'
   - rioxarray>=0.15 ; extra == 'convert'
   - xarray>=2024.1 ; extra == 'convert'
   - zarr>=2.17 ; extra == 'convert'

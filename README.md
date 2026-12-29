@@ -31,8 +31,10 @@ pip install "healpix-connector[biodiversity] @ git+https://github.com/annefou/he
 | `biodiversity` | the GBIF, OBIS and Darwin Core Archive connectors |
 | `convert` | environmental sources, matching and reporting grids (installs PyTorch, a large download) |
 
-Combine extras with a comma: `[biodiversity,convert]`. To install a release, add its tag to the
-address, for example `@v0.3.0`.
+Combine extras with a comma: `[biodiversity,convert]`. On Linux, `convert` installs the GPU build of
+PyTorch, which takes several GB. If you have no GPU, install the smaller CPU build first:
+`pip install torch --index-url https://download.pytorch.org/whl/cpu`. To install a release, add its tag to the
+address, for example `@v0.4.0`.
 
 To get the exact versions we test with, use [pixi](https://pixi.sh) from a clone of the repository:
 
@@ -101,7 +103,7 @@ taxonomy WoRMS, datasets 10, retrieved 2026-12-26
 ## Tutorials
 
 Rendered at **<https://annefou.github.io/healpix-connector/>**, with an
-API reference generated from the code.
+[API reference](https://annefou.github.io/healpix-connector/api) generated from the code.
 
 `notebooks/` teaches the library, one short notebook at a time, each needing nothing but a
 network connection. Start with

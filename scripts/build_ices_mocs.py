@@ -34,6 +34,7 @@ import argparse
 import gzip
 import json
 import sys
+import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -145,8 +146,7 @@ def main() -> int:
     p.add_argument("--depth", type=int, default=10)
     p.add_argument("--out", type=Path, default=None)
     p.add_argument("--cache", type=Path,
-                   default=Path("/tmp/claude-1000/-opt-vth-OpenAIRE-Alien-AI-Hackathon-GRID4EARTH"
-                                "/5cfdab08-e348-4ad5-9af2-ec43b9550d40/scratchpad/ices-geojson"))
+                   default=Path(tempfile.gettempdir()) / "ices-geojson")
     a = p.parse_args()
 
     a.cache.mkdir(parents=True, exist_ok=True)

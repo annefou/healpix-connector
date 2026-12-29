@@ -5,6 +5,8 @@ version may change the public API.
 
 ## Unreleased
 
+## 0.4.0 (2026-12-29)
+
 ### Added
 - `indicators`: the share of one area that lies in another, with bounds, and the change between two states.
 - `traits`: read a TRY plant trait export onto the grid.
@@ -20,6 +22,9 @@ version may change the public API.
 - `reporting`: UTM zones follow the published exceptions for Norway and Svalbard.
 - `ices.rectangle_name` accepts longitudes in either convention.
 - `__version__` is read from the package metadata. Version 0.3.0 reports itself as 0.2.0.
+
+### Changed
+- The `convert` extra needs healpix-resample 2026.10.2 or later.
 
 ### Removed
 - The `h3` dependency.
