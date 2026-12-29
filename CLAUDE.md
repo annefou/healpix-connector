@@ -1,8 +1,13 @@
 # CLAUDE.md — healpix-connector
 
-Package that connects existing data repositories (GBIF, OBIS, Living Atlases, STAC
-sources) to HEALPix. Design note: "GRID4EARTH HEALPix data service, with a
-biodiversity extension" (shared Claude Doc; ask Anne for the link).
+Package that connects existing data repositories (GBIF, OBIS, Darwin Core archives, STAC
+sources) to HEALPix. **Living Atlases is deliberately not a connector**: NBN Atlas *is* the
+UK's GBIF node, so 90,097 of its 102,269 `Lutra lutra` records reach GBIF already (measured
+2026-12-29), and of five European portals probed that day only NBN answered at all. A second
+route to records `gbif` already returns is not worth the maintenance surface.
+
+Design note: "GRID4EARTH HEALPix data service, with a biodiversity extension"
+(shared Claude Doc; ask Anne for the link).
 
 ## Conventions (break these and results are silently wrong)
 
