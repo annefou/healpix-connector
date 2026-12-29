@@ -101,7 +101,7 @@ def filename(module: str) -> str:
 
 def pages() -> dict[str, str]:
     """Every page by file name."""
-    out = {"index.md": index()}
+    out = {"api.md": index()}  # MyST takes the address from the file name: /api
     for modules in GROUPS.values():
         out.update({filename(m): page(m) for m in modules})
     return out

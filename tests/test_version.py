@@ -34,9 +34,14 @@ def test_citation_version_matches_pyproject():
 
 
 def test_citation_has_a_version_doi_for_this_release():
-    """A release is only citable once Zenodo's DOI for it is recorded."""
+    """A release is only citable once Zenodo's DOI for it is recorded.
+
+    Zenodo mints the DOI when the release is made, so between the version bump and
+    that moment the file must say, for this very version, that it is pending.
+    """
     text = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
-    assert f"Version DOI (v{_pyproject_version()})" in text
+    v = _pyproject_version()
+    assert f"Version DOI (v{v})" in text or f"Version DOI pending (v{v})" in text
 
 
 def test_every_producer_of_provenance_uses_the_one_version():

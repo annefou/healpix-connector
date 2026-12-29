@@ -15,3 +15,6 @@ examples/results/*_store/
 # MyST build output (pixi run -e docs docs), and the API pages it generates
 _build/
 /docs/api/
+
+# Local assistant session notes
+claude-resume.txt

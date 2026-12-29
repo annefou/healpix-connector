@@ -30,7 +30,7 @@ project:
         - file: notebooks/04_reporting_grids.ipynb
     - title: API reference
       children:
-        - file: docs/api/index.md
+        - file: docs/api/api.md
         - title: Regions and records
           children:
             - file: docs/api/region.md
