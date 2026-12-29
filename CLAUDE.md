@@ -127,6 +127,26 @@ Design note: "GRID4EARTH HEALPix data service, with a biodiversity extension"
 - ICES reference layers refuse bulk geometry: `f=geojson` over a whole layer answers HTTP 500
   and Esri JSON answers zero features, because one ecoregion is 7.3 MB, 2,152 rings and
   178,098 points. Fetch one feature at a time; `maxRecordCount` is 2,000.
+- TRY plant traits (measured 2026-12-29 on `rtry`'s bundled requests 15160 and 15161).
+  **No API**: register, choose trait ids, request through the portal, get a request id,
+  download a file. So `traits.read` is a reader, not a connector, and nothing is mirrored.
+  Data is **CC-BY-4.0** and each trait record carries its own `Reference` the licence
+  obliges you to cite. The portal is **offline until 2027-01-05** ("security issues").
+  An export is **mostly not traits**: 150 trait rows in 1,782 and 107 in 4,627. The rest is
+  ancillary, and that is where the coordinates are -- a trait value and its latitude,
+  longitude, altitude and biome are separate rows sharing an `ObservationID`.
+  **A coordinate comes from `StdValue` and nothing else.** 14 of request 15160's 98 Latitude
+  rows have no `StdValue` and hold `OrigValueStr` `0`, which is a missing value written as a
+  number: a fallback puts 14 measurements at 0N 0E and raises nothing. Where `OrigValueStr`
+  *is* populated it is the original text, often a range in degrees and minutes
+  ("38d41' - 39d7' N"), and `StdValue` is TRY's standardised midpoint. 87 of 150 and 62 of
+  107 trait rows place on a cell.
+  `ErrorRisk` (distance to the trait mean in standard deviations) is **not rare**: 13 of 150
+  and 15 of 107 exceed 3 SD, so 9 and 14 per cent. Pass it through, as with OBIS's flags.
+  `UncertaintyName` **is empty in both requests** -- the column exists but carries nothing
+  there, so do not claim TRY always declares uncertainty.
+  Parse with `csv.QUOTE_NONE`: values carry unbalanced quote characters and a reader that
+  honours them swallows following rows into one field. `rtry` reads with `quote=""` likewise.
 - OBIS (measured 2026-09-22): `size` caps at 10,000 (10,001 -> HTTP 400); `after` cursor
   paging works; `fields=` trims the 68-field record; `/statistics` returns records, species,
   taxa, datasets and yearrange for a region without paging. Positional uncertainty is
