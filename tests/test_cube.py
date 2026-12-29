@@ -148,3 +148,20 @@ def test_an_empty_request_gives_an_empty_cube():
     c = cube.build([])
     assert c.n_records == 0 and len(c.at_depth(8)) == 0
     assert len(c.on_grid(ReportingGrid.eea(10_000.0, BOX))) == 0
+
+
+@pytest.mark.parametrize("date, year", [
+    ("10/06/2016", 2016), ("31/12/2016", 2016), ("12/31/2016", 2016), ("1954/07/21", 1954),
+    ("1996/05/20/1996/06/02", 1996),
+    ("31/31/2016", None), ("0/06/2016", None), ("10/06/16", None), ("1996/12/30/1997/01/02", None),
+    ("2005/06/2005/06", None), ("2005/1995", None), ("10/06/2016 or later", None)])
+def test_a_slashed_date_counts_when_its_year_is_clear(date, year):
+    c = cube.build([rec(date=date)])
+    assert list(c.table["year"]) == ([year] if year else [])
+    assert c.left_out == ({} if year else {"date not understood": 1})
+    assert c.provenance["cube"]["year_only_dates"] == (1 if year else 0)
+
+
+def test_dates_already_understood_are_not_called_year_only():
+    c = cube.build([rec(date=d) for d in ("2019-05-01", "2019", "2019-05-01/2019-05-09", "2019-05-01/09")])
+    assert c.n_records == 4 and c.provenance["cube"]["year_only_dates"] == 0

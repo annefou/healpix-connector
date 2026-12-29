@@ -26,7 +26,10 @@ record is stored with it, so each grid gets its own range:
 ``n_certain <= n <= n_possible`` always holds. ``n`` adds up to the records kept;
 ``n_possible`` does not, because one record may be possible in several cells.
 
-A record is placed in the year of its ``eventDate``. One whose date spans two
+A record is placed in the year of its ``eventDate``, or in its ``year`` when it has
+no ``eventDate``. A date such as ``10/06/2016``
+does not say which number is the month, but its year is clear, so it counts;
+``provenance["cube"]["year_only_dates"]`` says how many did. One whose date spans two
 years, or cannot be read, is left out and counted in ``Cube.left_out``, and so is
 a record that states the taxon was absent.
 """
@@ -34,6 +37,7 @@ a record that states the taxon was absent.
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -58,6 +62,32 @@ MAX_FOOTPRINT_CELLS = 5_000_000
 _COUNTS = ["n", "n_certain", "n_possible", "n_unknown"]
 
 
+_SLASHED = re.compile(r"(?:(\d{4})/(\d{1,2})/(\d{1,2})|(\d{1,2})/(\d{1,2})/(\d{4}))")
+
+
+def _slashed_year(date) -> int | None:
+    """The year of ``10/06/2016``, ``2016/06/10`` or a range of two such dates.
+
+    Not Darwin Core, and the day and month can be ambiguous, but a cube needs only
+    the year. None unless both small numbers can be a day and a month, and a range
+    stays within one year.
+    """
+    parts = str(date).strip().split("/")
+    if len(parts) not in (3, 6):
+        return None
+    years = set()
+    for i in range(0, len(parts), 3):
+        m = _SLASHED.fullmatch("/".join(parts[i:i + 3]))
+        if not m:
+            return None
+        year, a, b = (m[1], m[2], m[3]) if m[1] else (m[6], m[4], m[5])
+        low, high = sorted((int(a), int(b)))
+        if not (1 <= low <= 12 and high <= 31):
+            return None
+        years.add(int(year))
+    return years.pop() if len(years) == 1 else None
+
+
 def _year(record) -> tuple[int | None, str | None]:
     """The record's year, or None and why it has none."""
     date = record.get("eventDate")
@@ -66,7 +96,8 @@ def _year(record) -> tuple[int | None, str | None]:
     try:
         interval = date_interval(date)
     except ValueError:
-        return None, "date not understood"
+        year = _slashed_year(date)
+        return (year, None) if year else (None, "date not understood")
     if interval is None:
         return None, "no date"
     first = int(interval[0].astype("datetime64[Y]").astype(int)) + 1970
@@ -253,6 +284,7 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
         raise ValueError(f"records from one source and taxonomy at a time, got {sorted(map(str, origins))}")
 
     left_out, rows, taxa = Counter(), [], {}
+    year_only = 0
     years = {}  # many records share a date, and reading one is slow
     for r in records:
         if str(r.get("occurrenceStatus") or "").strip().lower() == "absent":
@@ -276,6 +308,7 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
         if max_uncertainty_m is not None and unc > max_uncertainty_m:
             left_out["uncertainty above the limit"] += 1
             continue
+        year_only += _slashed_year(r.get("eventDate")) is not None
         taxa.setdefault(taxon, r.get("taxon_name"))
         rows.append((taxon, year, float(lon), float(lat), unc))
 
@@ -290,8 +323,9 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
             "producer": f"healpix-connector {__version__}",
             "repository": source, "taxonomy": taxonomy, "taxonomy_key": key,
             "depth": int(depth), "ellipsoid": ELLIPSOID, "indexing_scheme": "nested",
-            "time": "year of eventDate",
+            "time": "year of eventDate, else the record's year",
             "max_uncertainty_m": max_uncertainty_m,
-            "records_read": len(records), "records_kept": len(rows), "left_out": dict(left_out),
+            "records_read": len(records), "records_kept": len(rows),
+            "year_only_dates": year_only, "left_out": dict(left_out),
         },
     })

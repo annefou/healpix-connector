@@ -85,3 +85,11 @@ def test_to_cells_marks_records_whose_uncertainty_is_unknown():
     rows = obis.to_cells([obis.normalise(FIX)], depth=8)
     assert rows[0]["cell"] >= 0 and rows[0]["footprint_known"] is False
     assert rows[0]["footprint_cells"] == [rows[0]["cell"]]
+
+
+@pytest.mark.parametrize("fields, year", [
+    ({"date_year": 2022, "year": "1999"}, 2022), ({"year": "1995", "month": "4"}, 1995), ({"year": 1995}, 1995),
+    ({"year": "95"}, None), ({"year": "1995-96"}, None), ({"year": ""}, None), ({}, None)])
+def test_the_year_field_is_used_when_there_is_no_event_date(fields, year):
+    assert obis.normalise(fields)["year"] == year
+    assert "year" in obis.FIELDS
