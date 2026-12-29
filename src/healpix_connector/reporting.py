@@ -175,7 +175,29 @@ def utm_crs_for(lon: float, lat: float) -> str:
     """
     if not -80.0 <= lat <= 84.0:
         raise ValueError(f"UTM is defined for latitudes -80..84, got {lat}")
-    zone = int((((float(lon) + 180.0) % 360.0) // 6.0) + 1)
+
+    lon = ((float(lon) + 180.0) % 360.0) - 180.0
+    lat = float(lat)
+    zone = int(((lon + 180.0) % 360.0) // 6.0) + 1
+
+    # UTM is not six degrees everywhere: two exceptions are part of the published
+    # grid, and both fall in Europe, so neither is hypothetical here. Scale error is
+    # not the reason to honour them -- Bergen at 5E is nearer zone 31's central
+    # meridian than zone 32's -- interoperability is: Norwegian national data is on
+    # the conventional zone, and a reporting grid that silently differs from it does
+    # not line up with anything it is meant to be compared against.
+    if 56.0 <= lat < 64.0 and 3.0 <= lon < 12.0:
+        # Band V: zone 32 widened to nine degrees for southwest Norway, so 31V keeps
+        # only 0-3E and covers open water.
+        zone = 32
+    elif 72.0 <= lat <= 84.0 and 0.0 <= lon < 42.0:
+        # Band X: 32X, 34X and 36X do not exist. Four zones cover 0-42E instead of
+        # seven, 31X and 37X nine degrees wide and 33X and 35X twelve.
+        for upper, z in ((9.0, 31), (21.0, 33), (33.0, 35), (42.0, 37)):
+            if lon < upper:
+                zone = z
+                break
+
     return f"EPSG:{(32600 if lat >= 0 else 32700) + zone}"
 
 

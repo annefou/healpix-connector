@@ -187,3 +187,65 @@ def test_a_box_crossing_the_antimeridian_cannot_be_expressed_as_a_bbox():
         ReportingGrid.from_bounds("EPSG:3857", 25_000.0, (179.0, -1.0, -179.0, 1.0))
     with pytest.raises(ValueError, match="min < max"):
         ReportingGrid.eea(10_000.0, (-5.0, 52.0, -5.0, 48.0))
+
+
+# The two exceptions that are part of the published UTM grid, both in Europe.
+# Band V (56-64N): zone 32 is widened to nine degrees for southwest Norway, so 31V
+# keeps only 0-3E and covers open water. Band X (72-84N): 32X, 34X and 36X do not
+# exist, and four zones cover 0-42E instead of seven -- 31X and 37X nine degrees
+# wide, 33X and 35X twelve.
+UTM_EXCEPTIONS = [
+    (5.0, 60.0, "EPSG:32632", "Bergen: 32V widened west"),
+    (7.0, 62.0, "EPSG:32632", "off western Norway, inside 32V"),
+    (1.5, 60.0, "EPSG:32631", "31V, the three degrees it keeps"),
+    (5.0, 55.0, "EPSG:32631", "just below band V, normal rule"),
+    (5.0, 64.5, "EPSG:32631", "just above band V, normal rule"),
+    (5.0, 75.0, "EPSG:32631", "31X, 0-9E"),
+    (15.0, 78.0, "EPSG:32633", "33X, 9-21E (Longyearbyen)"),
+    (20.0, 79.0, "EPSG:32633", "33X, east end"),
+    (25.0, 80.0, "EPSG:32635", "35X, 21-33E"),
+    (35.0, 75.0, "EPSG:32637", "37X, 33-42E"),
+    (45.0, 75.0, "EPSG:32638", "band X past 42E, normal rule"),
+]
+
+
+@pytest.mark.parametrize("lon,lat,expected,why", UTM_EXCEPTIONS)
+def test_utm_honours_the_published_zone_exceptions(lon, lat, expected, why):
+    """UTM is not six degrees everywhere, and the exceptions are in Europe.
+
+    Scale error is not the reason to honour them: Bergen at 5E is nearer zone 31's
+    central meridian than zone 32's, so the plain rule is the *more* accurate
+    projection there. Interoperability is the reason. Norwegian national data is on
+    the conventional zone, and a reporting grid that silently differs from it does
+    not line up with the thing it exists to be compared against.
+
+    The plain formula returned EPSG:32631 for Bergen and EPSG:32634 for eastern
+    Svalbard, where 32634 is a zone that does not exist in band X at all.
+    """
+    assert utm_crs_for(lon, lat) == expected, why
+
+
+def test_the_eea_cell_code_matches_a_published_one():
+    """10kmE448N362 is published for the cell whose corner is E 4 480 000 N 3 620 000.
+
+    The other code test anchors on the false origin of EPSG:3035, which checks the
+    projection but not the naming: the code string itself came from the same
+    arithmetic it was meant to verify. This one comes from outside -- the published
+    rule is that easting and northing are divided by ten to the power of the number
+    of zeros in the cell size, and name the cell's lower-left corner.
+    """
+    from rasterio.crs import CRS
+    from rasterio.warp import transform
+
+    east, north = 4_480_000.0, 3_620_000.0
+    for res, expected in ((1_000.0, "1kmE4480N3620"),
+                          (10_000.0, "10kmE448N362"),
+                          (100_000.0, "100kmE44N36")):
+        q = (np.array([east + 1.0]), np.array([north + 1.0]))
+        lon, lat = transform(CRS.from_string(EEA_CRS), CRS.from_epsg(4326),
+                             list(q[0]), list(q[1]))
+        pad = max(1.2, res / 50_000)
+        g = ReportingGrid.eea(res, (lon[0] - pad, lat[0] - pad,
+                                    lon[0] + pad, lat[0] + pad))
+        idx = g.index_of_projected(*q)[0]
+        assert g.cell_codes()[idx] == expected
