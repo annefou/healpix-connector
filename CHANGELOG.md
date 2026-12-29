@@ -1,0 +1,53 @@
+# Changelog
+
+Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor
+version may change the public API.
+
+## Unreleased
+
+### Added
+- `indicators`: the share of one area that lies in another, with bounds, and the change between two states.
+- `traits`: read a TRY plant trait export onto the grid.
+- `ices`: ICES areas and ecoregions as ready-made cell sets.
+- `Site.centre` and `Site.area_km2`: a single area estimate, from the cells whose centre is inside.
+- Four tutorials, published at <https://annefou.github.io/healpix-connector/>.
+- An API reference, a contributing guide and this changelog.
+
+### Fixed
+- `sites`: holes are subtracted across all parts of a geometry, and a hole smaller than a cell no longer removes it.
+- `reporting`: UTM zones follow the published exceptions for Norway and Svalbard.
+- `ices.rectangle_name` accepts longitudes in either convention.
+- `__version__` is read from the package metadata. Version 0.3.0 reports itself as 0.2.0.
+
+### Removed
+- The `h3` dependency.
+
+## 0.3.0 (2026-12-26)
+
+### Added
+- `reporting`: fill the EEA reference grid or a UTM grid from one HEALPix store.
+- `ices`: ICES statistical rectangles.
+- `sites`: named areas as cell sets, with bounded area.
+- `sources.emodnet`: EMODnet fishing intensity by gear type.
+- `connectors.dwca`: Darwin Core Archives.
+- `binning.coarsen` and `binning.bin_categories_to_cells`.
+- `conventions.cell_area_m2` and `resampling.take_by_cell`.
+
+### Changed
+- DGGS-Zarr output follows the zarr-conventions/dggs profile, so the attributes differ from earlier versions.
+- STAC items state a unit, scale and nodata value for every band.
+
+### Fixed
+- `ices.cells_to_rectangles` no longer loses cells west of Greenwich.
+
+## 0.2.0 (2026-10-23)
+
+### Added
+- `sources.climatedt_monthly`: Climate DT generation 2 monthly means.
+- `resampling.BilinearConservative`: sphere-to-WGS84 resampling.
+- GBIF records keep `countryCode`, `year`, `occurrenceStatus` and `issues`.
+
+## 0.1.0 (2026-09-22)
+
+First release: the GBIF connector, CHELSA and Climate DT sources, and matching of
+records to environmental values.

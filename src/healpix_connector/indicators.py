@@ -67,10 +67,12 @@ class AreaShare:
 
     @property
     def cell_area_km2(self) -> float:
+        """Area of one cell at ``depth``, in km2."""
         return cell_area_m2(self.depth) / 1e6
 
     @property
     def region_area_km2(self) -> float:
+        """Area of the region on the chosen basis: the denominator of the share."""
         return self.n_region * self.cell_area_km2
 
     @property
@@ -81,15 +83,18 @@ class AreaShare:
 
     @property
     def area_km2(self) -> float:
+        """Best estimate of the area of the region that lies in the subset."""
         return self.n_in * self.cell_area_km2
 
     @property
     def area_bounds_km2(self) -> tuple[float, float]:
+        """That area for the subset's certain cells, and for every cell it touches."""
         a = self.cell_area_km2
         return self.n_in_lower * a, self.n_in_upper * a
 
     @property
     def share(self) -> float:
+        """Best estimate of the share, from 0 to 1; NaN for an empty region."""
         return self.n_in / self.n_region if self.n_region else float("nan")
 
     @property
@@ -109,10 +114,12 @@ class AreaShare:
 
     @property
     def percent(self) -> float:
+        """``share`` as a percentage."""
         return 100.0 * self.share
 
     @property
     def percent_bounds(self) -> tuple[float, float]:
+        """``share_bounds`` as percentages."""
         lo, hi = self.share_bounds
         return 100.0 * lo, 100.0 * hi
 
@@ -239,17 +246,21 @@ class Change:
 
     @property
     def cell_area_km2(self) -> float:
+        """Area of one cell at ``depth``, in km2."""
         return cell_area_m2(self.depth) / 1e6
 
     @property
     def net_cells(self) -> int:
+        """Cells gained minus cells lost."""
         return int(self.gained.size) - int(self.lost.size)
 
     @property
     def net_km2(self) -> float:
+        """Area gained minus area lost, in km2, at this depth."""
         return self.net_cells * self.cell_area_km2
 
     def as_dict(self) -> dict:
+        """A flat record of counts and areas, for a result file or a report row."""
         a = self.cell_area_km2
         return {
             "depth": self.depth,

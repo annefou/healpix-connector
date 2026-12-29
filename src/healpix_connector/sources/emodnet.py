@@ -88,6 +88,7 @@ class Intensity:
 
     @property
     def n(self) -> int:
+        """Number of c-squares read."""
         return self.lon.size
 
 

@@ -10,6 +10,8 @@ import numpy as np
 
 @dataclass(frozen=True)
 class Window:
+    """A rectangular part of a GeoTIFF, in physical units, with its pixel centres."""
+
     values: np.ndarray  # (nlat, nlon), physical units, NaN = missing
     lon: np.ndarray  # pixel-centre longitudes, increasing
     lat: np.ndarray  # pixel-centre latitudes, decreasing (north first)

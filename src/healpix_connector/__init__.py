@@ -1,7 +1,7 @@
 """healpix-connector: existing data repositories on the HEALPix DGGS.
 
-Library first: every operation is a plain Python function. The CLI and the MCP
-server are thin layers over the same functions, and nothing requires an LLM.
+Library first: every operation is a plain Python function, and nothing requires
+an LLM.
 """
 
 from importlib.metadata import PackageNotFoundError, version as _version

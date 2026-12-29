@@ -1,8 +1,8 @@
 """GBIF occurrence connector.
 
 Rules (see CLAUDE.md): always send ``checklistKey`` and record the taxonomy
-used; identify records by ``gbifID``; up to 100,000 records via the search API,
-beyond that a GBIF download (record-level, with a DOI). Nothing is mirrored.
+used; identify records by ``gbifID``; up to ``PRACTICAL_PAGING_LIMIT`` records via
+the search API by default, beyond that a GBIF download (record-level, with a DOI). Nothing is mirrored.
 """
 
 from __future__ import annotations

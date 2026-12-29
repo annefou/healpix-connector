@@ -218,6 +218,7 @@ class MonthlySampler:
         return take_by_cell(res.cell_data, res.cell_ids, self.cell_ids), n
 
     def month(self, year: int, month: int) -> MonthlyMeans:
+        """Monthly means of the requested variables for one month, on WGS84 cells."""
         from healpix_connector.conventions import cell_size_m
 
         conv = self._converter(year, month)

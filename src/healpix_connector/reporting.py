@@ -81,6 +81,7 @@ class ReportingGrid:
 
     @property
     def n_squares(self) -> int:
+        """Number of squares in the grid."""
         return int(self.n_east) * int(self.n_north)
 
     @classmethod
@@ -218,6 +219,7 @@ class CellToGrid:
 
     @property
     def samples_per_square(self) -> int:
+        """Number of points sampled in each square."""
         return int(self.samples_per_axis) ** 2
 
     def apply(self, values: np.ndarray, cell_ids: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

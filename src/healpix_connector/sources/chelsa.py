@@ -64,6 +64,7 @@ RESAMPLING = "area-weighted binning of source pixel centres into WGS84 HEALPix c
 
 
 def url(n: int) -> str:
+    """Address of the CHELSA GeoTIFF for bioclimatic variable ``n``."""
     return SOURCE["url_template"].format(n=n)
 
 

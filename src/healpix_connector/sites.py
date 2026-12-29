@@ -14,7 +14,7 @@ single number would not be, and because HEALPix cells are equal area the bounds
 are directly comparable from Iberia to Lapland with no projection anywhere.
 
 Holes are handled as a set difference, which is what they are: a cell belongs to
-the site if the outer ring covers it and no inner ring touches it.
+the site if an outer ring touches it and no inner ring contains it.
 
 Readers: ``from_geojson`` needs nothing beyond the standard library, so it works
 on anything that can emit GeoJSON. ``from_vector`` reads GeoPackage, Shapefile,
@@ -53,6 +53,7 @@ class Site:
 
     @property
     def n_cells(self) -> int:
+        """Number of cells the site covers, boundary cells included."""
         return int(self.cell_ids.size)
 
     def area_bounds_km2(self) -> tuple[float, float]:
@@ -83,6 +84,7 @@ class Site:
         return float(self.centre.size * cell_area_m2(self.depth) / 1e6)
 
     def region(self) -> Region:
+        """The site's covering cells as a :class:`Region`, to query a connector with."""
         return Region.from_cells(self.cell_ids, self.depth)
 
     def contains_cells(self, cells, *, interior_only: bool = False) -> np.ndarray:

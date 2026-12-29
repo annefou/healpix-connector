@@ -43,6 +43,8 @@ class TooManyRecords(RuntimeError):
 
 @dataclass
 class Result:
+    """Records from one query, with the provenance needed to cite and repeat it."""
+
     records: list[dict]
     provenance: dict = field(default_factory=dict)
 

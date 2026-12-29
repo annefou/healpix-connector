@@ -20,6 +20,8 @@ from healpix_connector.conventions import ELLIPSOID, cell_size_m
 
 @dataclass(frozen=True)
 class CoarseSample:
+    """Values taken at cell centres from a grid coarser than the cells."""
+
     cell_ids: np.ndarray
     value: np.ndarray
     support_m: float  # width of the source box, not of the cell
