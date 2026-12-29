@@ -7,6 +7,8 @@ version may change the public API.
 
 ### Added
 - `cube`: occurrence counts per taxon, year and cell, stored once at the finest HEALPix level and converted on request to coarser cells or the EEA grid, with a lowest and highest count for uncertain positions.
+- `cube_files`: write a cube as a folder with its map, source datasets and licences, STAC item and RO-Crate, and read it back.
+- `obis.dataset_metadata` returns the dataset's licence.
 
 ## 0.4.0 (2026-12-29)
 

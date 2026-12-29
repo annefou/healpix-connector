@@ -26,7 +26,7 @@ GROUPS = {
     "Environmental sources": ["sources.chelsa", "sources.emodnet", "sources.geotiff",
                               "sources.gridded", "sources.climatedt",
                               "sources.climatedt_monthly", "dggs_zarr"],
-    "Matching and scale": ["sample", "cube", "binning", "resampling"],
+    "Matching and scale": ["sample", "cube", "cube_files", "binning", "resampling"],
     "Areas and reporting": ["sites", "indicators", "reporting", "ices"],
     "Conventions": ["conventions"],
 }

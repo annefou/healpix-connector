@@ -53,6 +53,7 @@ project:
           children:
             - file: docs/api/sample.md
             - file: docs/api/cube.md
+            - file: docs/api/cube_files.md
             - file: docs/api/binning.md
             - file: docs/api/resampling.md
         - title: Areas and reporting
