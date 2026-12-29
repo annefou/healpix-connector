@@ -14,6 +14,8 @@ version may change the public API.
 - An API reference, a contributing guide and this changelog.
 
 ### Fixed
+- `sites`: an island inside a hole is part of the site again. It was dropped, so areas were too small.
+- `sample`: a record date that cannot be read is reported in `time_status` instead of stopping the run, and a date range is compared with the period as a whole (`partly outside`).
 - `sites`: holes are subtracted across all parts of a geometry, and a hole smaller than a cell no longer removes it.
 - `reporting`: UTM zones follow the published exceptions for Norway and Svalbard.
 - `ices.rectangle_name` accepts longitudes in either convention.

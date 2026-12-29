@@ -101,8 +101,9 @@ date_interval(date) -> tuple[np.datetime64, np.datetime64] | None
 A Darwin Core `eventDate` (or a year) as [start, end) seconds; None if unknown.
 
 Accepts `2019`, `2019-05`, `2019-05-01`, a timestamp (read to the day),
-and ranges `2019-05-01/2019-05-09` or `2019-05-01/09`. Raises ValueError
-on anything else.
+and ranges `2019-05-01/2019-05-09`, `2019-05-01/09` or, within one day,
+`2019-05-01T10:00/12:00`. Raises ValueError on anything else, including a
+range that ends before it starts.
 
 ## `time_step`
 
@@ -123,6 +124,11 @@ time_status(date: str | int | None, src: Source) -> str
 ```
 
 Where a record's date sits relative to the source's period (or its time steps).
+
+The whole date counts: one that is only partly in the period, such as a range
+that starts before it, is reported as `partly outside`. A date that cannot be
+read is reported as such rather than raised, so one bad record does not stop
+the rest.
 
 ## `sample_records`
 

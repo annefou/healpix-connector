@@ -64,7 +64,14 @@ def test_cells_outside_the_source_are_nan(source):
     [("1995-06-01", "inside the 1981-2010 climatology"),
      ("2021-06-01", "outside the 1981-2010 climatology"),
      (2021, "outside the 1981-2010 climatology"),
-     (None, "record date unknown")],
+     (None, "record date unknown"),
+     ("", "record date unknown"),
+     ("2010-12-31", "inside the 1981-2010 climatology"),
+     ("2005/2015", "partly outside the 1981-2010 climatology"),
+     ("1950/1985", "partly outside the 1981-2010 climatology"),
+     ("1950/2015", "partly outside the 1981-2010 climatology"),
+     ("May 2005", "record date not understood: 'May 2005'"),
+     ("2005/1995", "record date not understood: '2005/1995'")],
 )
 def test_time_status_compares_the_record_date_with_the_period(source, date, expected):
     assert S.time_status(date, source) == expected
@@ -95,3 +102,16 @@ def test_provenance_carries_what_a_citation_needs(source):
     assert p["dataset_doi"] == "10.16904/envidat.228" and p["license"] == "CC0-1.0"
     assert p["period"] == ["1981-01-01", "2010-12-31"] and p["sampled_at_depth"] == 8
     assert "binning" in p["resampling_method"]
+
+
+def test_one_unreadable_date_does_not_stop_the_other_records(source):
+    cell = int(assign_cells([-3.7], [40.4], 8)[0])
+    rows = S.sample_records([{"cell": cell, "eventDate": "May 2005"},
+                             {"cell": cell, "eventDate": "2005-05-01"}], source, 8)
+    assert [r["time_status"] for r in rows] == ["record date not understood: 'May 2005'",
+                                                "inside the 1981-2010 climatology"]
+    assert rows[0]["value"] == rows[1]["value"]
+
+
+def test_a_range_may_give_only_the_end_time():
+    assert S.date_interval("2019-05-01T10:00/12:00") == S.date_interval("2019-05-01")

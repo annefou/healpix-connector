@@ -15,8 +15,8 @@ is the boundary, and it narrows with depth. That is an honest answer where a
 single number would not be, and because HEALPix cells are equal area the bounds
 are directly comparable from Iberia to Lapland with no projection anywhere.
 
-Holes are handled as a set difference, which is what they are: a cell belongs to
-the site if an outer ring touches it and no inner ring contains it.
+Holes are subtracted, and an island inside a hole is kept: a cell belongs to the
+site if more outer rings touch it than holes contain it.
 
 Readers: `from_geojson` needs nothing beyond the standard library, so it works
 on anything that can emit GeoJSON. `from_vector` reads GeoPackage, Shapefile,

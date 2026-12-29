@@ -238,3 +238,30 @@ def test_area_km2_lies_within_the_bounds():
     (s,) = sites.from_geojson(collection(feature(geom)), DEPTH)
     lo, hi = s.area_bounds_km2()
     assert lo <= s.area_km2 <= hi
+
+
+@pytest.mark.parametrize("depth", [8, 9, 10])
+def test_an_island_inside_a_hole_is_kept(depth):
+    """A lake cut out of a site, with an island in it that belongs to the site.
+
+    The island is a part of its own, lying in another part's hole. Dropping every
+    cell a hole contains dropped the island too, which put the true area outside
+    the bounds that are supposed to bracket it.
+    """
+    from healpix_connector.conventions import box_area_m2
+
+    island = square(-3.7, 40.3, -3.3, 40.7)
+    lake = square(-3.95, 40.05, -3.05, 40.95)
+    geom = {"type": "MultiPolygon", "coordinates": [square(-4, 40, -3, 41) + lake, island]}
+    (s,) = sites.from_geojson(collection(feature(geom)), depth)
+    (alone,) = sites.from_geojson(
+        collection(feature({"type": "Polygon", "coordinates": island})), depth)
+
+    assert np.isin(alone.cell_ids, s.cell_ids).all()
+    assert np.isin(alone.centre, s.centre).all()
+    assert np.isin(s.interior, s.centre).all() and np.isin(s.centre, s.cell_ids).all()
+
+    truth = (box_area_m2(-4, 40, -3, 41) - box_area_m2(-3.95, 40.05, -3.05, 40.95)
+             + box_area_m2(-3.7, 40.3, -3.3, 40.7)) / 1e6
+    lo, hi = s.area_bounds_km2()
+    assert lo <= truth <= hi
