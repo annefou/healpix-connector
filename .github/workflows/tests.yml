@@ -25,6 +25,18 @@ jobs:
             env: climatedt
     name: ${{ matrix.env }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # Advisory on macOS, blocking on ubuntu. Hosted macOS arm64 runners are under
+    # capacity constraints that GitHub states in the job's own annotation ("The job
+    # was not acquired by Runner of type hosted even after multiple attempts"), and
+    # a job that never gets a machine is cancelled at 15 minutes and reported as a
+    # red X indistinguishable from a broken build. Of the 40 Tests runs before
+    # 2026-12-29, 13 failed and all 13 were exactly that: cancelled, zero steps. No
+    # genuine macOS test failure has ever occurred. A third of runs red for a reason
+    # outside the repository teaches everyone to ignore CI, which costs more than
+    # the gate is worth, so the macOS leg still runs and is still visible per job
+    # but no longer blocks. `timeout-minutes` is not the answer: it governs time on
+    # a runner, not time queued for one.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@v5
       - uses: prefix-dev/setup-pixi@v0.9.6
