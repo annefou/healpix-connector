@@ -21,6 +21,7 @@ Every source is a GRID4EARTH DGGS-Zarr dataset: one written to disk
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from functools import cached_property
 
@@ -212,8 +213,9 @@ def date_interval(date) -> tuple[np.datetime64, np.datetime64] | None:
     """A Darwin Core ``eventDate`` (or a year) as [start, end) seconds; None if unknown.
 
     Accepts ``2019``, ``2019-05``, ``2019-05-01``, a timestamp (read to the day),
-    and ranges ``2019-05-01/2019-05-09`` or ``2019-05-01/09``. Raises ValueError
-    on anything else.
+    and ranges ``2019-05-01/2019-05-09``, ``2019-05-01/09`` or, within one day,
+    ``2019-05-01T10:00/12:00``. Raises ValueError on anything else, including a
+    range that ends before it starts.
     """
     if date is None or (isinstance(date, float) and np.isnan(date)):
         return None
@@ -223,11 +225,16 @@ def date_interval(date) -> tuple[np.datetime64, np.datetime64] | None:
     if not text:
         return None
     if "/" in text:
-        a, b = text.split("/", 1)
+        a, b = (part.strip() for part in text.split("/", 1))
+        if "T" in a and re.match(r"\d{2}:\d{2}", b):  # only the end time is given: same day
+            b = a
         a_parts, b_parts = a.split("T")[0].split("-"), b.split("T")[0].split("-")
         if len(b_parts) < len(a_parts):  # "2019-05-01/09": the end inherits the start's prefix
             b = "-".join(a_parts[:len(a_parts) - len(b_parts)] + b_parts)
-        return _parse_date(a)[0], _parse_date(b)[1]
+        start, end = _parse_date(a)[0], _parse_date(b)[1]
+        if end <= start:
+            raise ValueError(f"range ends before it starts: {text}")
+        return start, end
     return _parse_date(text)
 
 
@@ -259,20 +266,35 @@ def time_step(date, src: Source) -> tuple[int, str]:
 
 
 def time_status(date: str | int | None, src: Source) -> str:
-    """Where a record's date sits relative to the source's period (or its time steps)."""
+    """Where a record's date sits relative to the source's period (or its time steps).
+
+    The whole date counts: one that is only partly in the period, such as a range
+    that starts before it, is reported as ``partly outside``. A date that cannot be
+    read is reported as such rather than raised, so one bad record does not stop
+    the rest.
+    """
     if src.has_time:
         return time_step(date, src)[1]
     if src.period is None:
         return "source period unknown"
-    if date is None or (isinstance(date, float) and np.isnan(date)):
+    try:
+        when = date_interval(date)
+    except ValueError:
+        return f"record date not understood: {date!r}"
+    if when is None:
         return "record date unknown"
-    year = int(str(date)[:4])
-    start, end = int(str(src.period[0])[:4]), int(str(src.period[1])[:4])
-    inside = start <= year <= end
+    # Both ends of a period are inclusive, so its last day (or year) belongs to it.
+    start, end = date_interval(src.period[0])[0], date_interval(src.period[1])[1]
+    if start <= when[0] and when[1] <= end:
+        where = "inside"
+    elif when[0] < end and start < when[1]:
+        where = "partly outside"
+    else:
+        where = "outside"
+    label = f"{str(src.period[0])[:4]}-{str(src.period[1])[:4]}"
     if src.valid_time == "climatology":
-        return (f"inside the {start}-{end} climatology" if inside
-                else f"outside the {start}-{end} climatology")
-    return f"inside {start}-{end}" if inside else f"outside {start}-{end}"
+        return f"{where} the {label} climatology"
+    return f"{where} {label}"
 
 
 # --------------------------------------------------------------- records

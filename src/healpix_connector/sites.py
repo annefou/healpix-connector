@@ -13,8 +13,8 @@ is the boundary, and it narrows with depth. That is an honest answer where a
 single number would not be, and because HEALPix cells are equal area the bounds
 are directly comparable from Iberia to Lapland with no projection anywhere.
 
-Holes are handled as a set difference, which is what they are: a cell belongs to
-the site if an outer ring touches it and no inner ring contains it.
+Holes are subtracted, and an island inside a hole is kept: a cell belongs to the
+site if more outer rings touch it than holes contain it.
 
 Readers: ``from_geojson`` needs nothing beyond the standard library, so it works
 on anything that can emit GeoJSON. ``from_vector`` reads GeoPackage, Shapefile,
@@ -175,6 +175,23 @@ def _rings_of(geom: dict):
     raise ValueError(f"expected Polygon or MultiPolygon, got {kind!r}")
 
 
+def _more_shells_than_holes(shells, holes) -> np.ndarray:
+    """Cells in more of the ``shells`` sets than of the ``holes`` sets, sorted.
+
+    Each set is one ring's cells, without repeats.
+    """
+    if not shells:
+        return np.empty(0, dtype=np.uint64)
+    cells, n_shells = np.unique(np.concatenate(shells), return_counts=True)
+    if not holes:
+        return cells
+    holed, n = np.unique(np.concatenate(holes), return_counts=True)
+    n_holes = np.zeros(cells.size, dtype=np.int64)
+    _, i, j = np.intersect1d(cells, holed, assume_unique=True, return_indices=True)
+    n_holes[i] = n[j]
+    return cells[n_shells > n_holes]
+
+
 def _geometry_cells(geom: dict, depth: int):
     """(covering cells, wholly-inside cells) of a Polygon or MultiPolygon.
 
@@ -199,9 +216,16 @@ def _geometry_cells(geom: dict, depth: int):
     take all of it: ICES area 27.3.d.29 has 9,654 holes in one part and came out
     at 29,267-36,442 km2 against a true 47,083.
 
-    So: a cell covers the site if an outer ring touches it and no hole contains
-    it, and lies wholly inside if an outer ring contains it and no hole touches
-    it. The two bounds stay on the correct sides of the truth by construction.
+    *Islands inside holes.* An island in a lake is a part of its own, lying in
+    another part's hole. Dropping every cell a hole contains would drop the island
+    too, so rings are counted rather than subtracted as sets: a point is in the
+    site when more outer rings than holes contain it.
+
+    So: a cell covers the site if more outer rings touch it than holes contain it,
+    and lies wholly inside if more outer rings contain it than holes touch it.
+    Touching is never rarer than containing, so the first count is at least the
+    count at any point of the cell and the second at most, which puts the two
+    bounds on the correct sides of the truth by construction.
     """
     parts = _rings_of(geom)
 
@@ -217,15 +241,8 @@ def _geometry_cells(geom: dict, depth: int):
             hole_touch.append(touch)
             hole_in.append(inside)
 
-    def _union(chunks):
-        return (np.unique(np.concatenate(chunks)) if chunks
-                else np.empty(0, dtype=np.uint64))
-
-    outer_touch, outer_in = _union(shell_touch), _union(shell_in)
-    holed_touch, holed_in = _union(hole_touch), _union(hole_in)
-
-    covering = outer_touch[~np.isin(outer_touch, holed_in)]
-    interior = outer_in[~np.isin(outer_in, holed_touch)]
+    covering = _more_shells_than_holes(shell_touch, hole_in)
+    interior = _more_shells_than_holes(shell_in, hole_touch)
     # A cell cannot lie wholly inside the site without also covering it.
     interior = interior[np.isin(interior, covering)]
 
