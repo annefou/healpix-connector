@@ -43,7 +43,9 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.25657881"
     description: "Version DOI (v0.3.0)"
-  # Version DOI pending (v0.4.0): Zenodo mints it at release; record it here afterwards.
+  - type: doi
+    value: "10.5281/zenodo.25767325"
+    description: "Version DOI (v0.4.0)"
 keywords:
   - HEALPix
   - DGGS
