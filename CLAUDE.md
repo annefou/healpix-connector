@@ -127,6 +127,26 @@ Design note: "GRID4EARTH HEALPix data service, with a biodiversity extension"
 - ICES reference layers refuse bulk geometry: `f=geojson` over a whole layer answers HTTP 500
   and Esri JSON answers zero features, because one ecoregion is 7.3 MB, 2,152 rings and
   178,098 points. Fetch one feature at a time; `maxRecordCount` is 2,000.
+- Area indicators (`indicators.py`, 2026-12-29). The GBF, the EU Nature Restoration
+  Regulation and OSPAR/MSFD all report **a ratio of two areas**, and on equal-area cells a
+  ratio of cell counts is that ratio with no weighting step to get wrong. Two rules:
+  **`share_bounds` varies the subset and holds the region fixed.** The region's own boundary
+  uncertainty moves the denominator and is reported separately as `region_area_bounds_km2`,
+  not folded in: smallest-numerator over largest-denominator gives an interval so wide it
+  says nothing, and a policy figure has to be one somebody can defend rather than one nobody
+  can contradict.
+  **Bounds collapse to a point for a plain cell array, and that is correct.** An array of ids
+  does not know where its boundary is ambiguous; only a `Site` carries interior, centre and
+  covering. Widening a bare array's interval would invent an uncertainty nobody measured.
+  **Coarsening a change set is not net-preserving.** `Change.at_depth` coarsens gained, lost
+  and retained independently, so a gained cell and a neighbouring lost one roll up into the
+  same parent and it appears in both. Measured: Greater North Sea against ICES area 27.4.b
+  nets -387,730 km2 at depth 10 and -501,354 km2 at depth 8, with 3 parents in both
+  directions. Always report the depth beside the number. `to_depth` refuses to refine, since
+  a coarse cell does not say which children were in the set.
+  Equal-area cells make **area** statistics unbiased and do nothing about **sampling** bias,
+  so an indicator built on occurrence records inherits that bias undiminished. Do not claim
+  otherwise.
 - TRY plant traits (measured 2026-12-29 on `rtry`'s bundled requests 15160 and 15161).
   **No API**: register, choose trait ids, request through the portal, get a request id,
   download a file. So `traits.read` is a reader, not a connector, and nothing is mirrored.
