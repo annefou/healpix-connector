@@ -89,14 +89,23 @@ def rectangle_name(lon: float, lat: float) -> str:
     The west and south edges belong to the rectangle, the east and north edges to
     the next one, which is the usual half-open convention and matches ICES's own
     WEST/SOUTH/EAST/NORTH fields.
+
+    ``lon`` is accepted in either ``[-180, 180)`` or ``[0, 360)``, because
+    ``healpix_geo``'s ``healpix_to_lonlat`` and ``vertices`` return the latter and
+    this grid is specified in the former. Without that, every cell west of
+    Greenwich raised here while :func:`cells_to_rectangles`, which wraps its own
+    input, answered correctly for the same point: 352.517 is -7.5, which is 29E2.
     """
-    column, row = _column_of_lon(lon), _row_of_lat(lat)
+    wrapped = lon - 360.0 if lon > 180.0 else lon
+    column, row = _column_of_lon(wrapped), _row_of_lat(lat)
     if not 0 <= row <= MAX_ROW - 1:
         raise ValueError(
             f"latitude {lat} is outside the ICES rectangle grid "
             f"({SOUTH_ORIGIN} to {SOUTH_ORIGIN + MAX_ROW * ROW_HEIGHT})"
         )
     if not 0 <= column <= MAX_COLUMN:
+        # Report what the caller passed, not the wrapped value: a complaint about
+        # -160 for an argument of 200 reads as a bug in here rather than in the call.
         raise ValueError(
             f"longitude {lon} is outside the ICES rectangle grid "
             f"({WEST_ORIGIN} to {WEST_ORIGIN + (MAX_COLUMN + 1) * COLUMN_WIDTH})"

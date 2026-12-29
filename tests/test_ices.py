@@ -204,3 +204,52 @@ def test_cells_to_rectangles_works_west_of_greenwich():
     clon = np.where(clon > 180.0, clon - 360.0, clon)
     expected = [ices.rectangle_name(float(a), float(b)) for a, b in zip(clon, np.asarray(clat))]
     assert got.tolist() == expected
+
+
+@pytest.mark.parametrize(
+    "name,lon_signed",
+    [("29E2", -7.5), ("39A0", -43.5), ("29F0", 0.5), ("39M8", 68.5)],
+)
+def test_rectangle_name_accepts_either_longitude_convention(name, lon_signed):
+    """`rectangle_name` takes [0, 360) as well as [-180, 180).
+
+    It is public and it is the function `healpix_to_lonlat`'s output flows into, so
+    rejecting [0, 360) made it raise on precisely the values the rest of the stack
+    produces. `cells_to_rectangles` wrapped its own input and so answered correctly
+    for the same point, which is how the asymmetry survived: 352.517 is -7.5.
+    """
+    lat = 50.0 if name.startswith("29") else 55.25
+    unsigned = lon_signed + 360.0 if lon_signed < 0 else lon_signed
+    assert ices.rectangle_name(lon_signed, lat) == ices.rectangle_name(unsigned, lat)
+
+
+def test_rectangle_name_agrees_with_cells_to_rectangles_unwrapped():
+    """The two paths agree on a cell centre taken straight from healpix-geo.
+
+    The existing round-trip test wraps the centre by hand before comparing, so it
+    could not see this. Here the centre goes in as `healpix_to_lonlat` returns it.
+    """
+    lons = np.array([-40.0, -7.5, -0.5, 0.5, 20.0])
+    lats = np.full(lons.size, 50.0)
+    depth = 10
+    cells = np.asarray(
+        nested.lonlat_to_healpix(lons, lats, np.uint8(depth), ellipsoid=ELLIPSOID),
+        dtype="uint64",
+    )
+    clon, clat = nested.healpix_to_lonlat(cells, np.uint8(depth), ellipsoid=ELLIPSOID)
+    direct = [
+        ices.rectangle_name(float(a), float(b))
+        for a, b in zip(np.asarray(clon, dtype=float), np.asarray(clat, dtype=float))
+    ]
+    assert ices.cells_to_rectangles(cells, depth).tolist() == direct
+
+
+def test_rectangle_name_still_rejects_a_longitude_off_the_grid():
+    """Wrapping is not a licence to accept anything.
+
+    200 wraps to -160, which is genuinely outside the grid's 44W, so it must still
+    raise -- and the message must quote 200, the value passed, not -160, or it
+    reads as a fault in here rather than in the call.
+    """
+    with pytest.raises(ValueError, match="200"):
+        ices.rectangle_name(200.0, 50.0)
