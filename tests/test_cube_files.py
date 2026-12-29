@@ -119,6 +119,7 @@ def test_the_store_is_zarr_v3_and_the_array_holds_the_same_records(tmp_path):
                                 list(ds["cell_ids"].values).index(r.cell)]
             assert v == getattr(r, col)
     assert ds["taxa_total"].max() == 1
+    assert (ds["records_all_years"].fillna(0) == ds["records"].sum("time")).all()
 
 
 def test_the_metadata_follow_cf_dggs_and_eopf(tmp_path):
@@ -196,6 +197,14 @@ def test_the_crate_describes_the_run_and_every_reference_resolves(tmp_path):
             assert e["sha256"] == hashlib.sha256((folder / e["@id"]).read_bytes()).hexdigest()
     listed = {p["@id"].rstrip("/") for p in by_id["./"]["hasPart"]} | {"ro-crate-metadata.json"}
     assert listed == {p.name for p in folder.iterdir()}
+
+
+def test_the_publisher_is_an_organisation_and_the_creators_affiliation(tmp_path):
+    folder = write(tmp_path / "x", publisher={"name": "An Institute", "url": "https://ror.org/000"})
+    by_id = {e["@id"]: e for e in json.loads((folder / "ro-crate-metadata.json").read_text())["@graph"]}
+    assert by_id["https://ror.org/000"]["@type"] == "Organization"
+    assert by_id["./"]["publisher"] == {"@id": "https://ror.org/000"}
+    assert by_id["https://orcid.org/0000-0000-0000-0000"]["affiliation"] == {"@id": "https://ror.org/000"}
 
 
 def test_the_stac_item_matches_the_files(tmp_path):

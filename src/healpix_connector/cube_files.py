@@ -96,7 +96,7 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
     repositories use both numbers and text as identifiers. The ids and names are
     attributes of ``taxon``, and CF's taxon name and identifier are coordinates. ``counts/<depth>`` holds ``records``,
     ``records_certain`` and ``records_possible`` per taxon, year and cell, one chunk
-    per taxon, and their totals per cell. Zero, or no value in the totals, means that nothing
+    per taxon, their totals per cell, and ``records_all_years`` per taxon and cell. Zero, or no value in the totals, means that nothing
     was recorded.
     ``attrs`` go on the root and the level, ``root_attrs`` on the root only.
     """
@@ -157,12 +157,20 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
         year=("time", np.arange(first, last + 1, dtype=np.int32), {"long_name": "year of the event"}))
     ds["time_bnds"] = (("time", "bnds"), np.stack([starts[:-1], starts[1:]], axis=1))
 
+    each = np.zeros((len(ids), len(total)), dtype=np.float32)
+    np.add.at(each, (d["taxon_id"].map(number).to_numpy(),
+                     np.searchsorted(ds["cell_ids"].values, d["cell"].to_numpy(dtype=np.uint64))), d["n"].to_numpy())
+    ds["records_all_years"] = (("taxon", "cells"), blank(each),
+                               {"long_name": "records published in the cell, all years", "units": "1",
+                                "grid_mapping": "crs"})
+
     group = f"counts/{depth}"
     head = {"Conventions": CF_CONVENTIONS, **(root_attrs or {}), **(attrs or {}), "cube": {"depth": cube.depth, "left_out": cube.left_out},
             "provenance": cube.provenance}
     xr.Dataset(attrs=head).to_zarr(path, mode="w-", zarr_format=3, consolidated=False)
     for name, part in (("rows", rows), (group, ds)):
-        encoding = {k: {"compressors": [_chunks(v)], "chunks": v.shape}
+        encoding = {k: {"compressors": [_chunks(v)],
+                        "chunks": (1, v.shape[1]) if k == "records_all_years" else v.shape}
                     for k, v in part.variables.items() if v.ndim and v.dtype != object}
         if "time" in part:
             for k in ("time", "time_bnds"):
@@ -209,7 +217,7 @@ def _source_url(d: dict) -> str:
 
 def write(cube: Cube, folder, *, name: str, version: str, title: str, description: str,
           recipe: dict, datasets: list[dict], creator: dict, started: str, ended: str,
-          bbox=None, map_depth: int = 10, geoparquet: bool = False, base_url: str | None = None,
+          publisher: dict | None = None, bbox=None, map_depth: int = 10, geoparquet: bool = False, base_url: str | None = None,
           software_version: str = __version__) -> Path:
     """Write ``cube`` to a new ``folder`` and return its path.
 
@@ -217,6 +225,8 @@ def write(cube: Cube, folder, *, name: str, version: str, title: str, descriptio
     ``license`` (as the source states it), ``citation``, ``url`` or ``doi``, and
     ``records``. The cube's licence is worked out from them with
     :func:`combined_licence`. ``creator`` has a ``name`` and an ``orcid`` URL.
+    ``publisher`` is the organisation that publishes the cube and that the creator
+    works for, with a ``name`` and a ``url`` (its ROR identifier, best).
     ``started`` and ``ended`` are ISO 8601 times with a time zone.
 
     ``geoparquet`` adds ``counts.parquet``, which needs pyarrow.
@@ -248,7 +258,7 @@ def write(cube: Cube, folder, *, name: str, version: str, title: str, descriptio
         bbox = [float(lon.min()), float(lat.min()), float(lon.max()), float(lat.max())]
     bbox = [float(v) for v in bbox]
     item = _stac_item(cube, title, description, name, version, licence, datasets, creator, ended,
-                      years, bbox, software_version)
+                      years, bbox, publisher, software_version)
     ds = write_zarr(cube, folder / "cube.zarr", depth=map_depth,
                     attrs={"title": title, "license": licence, "version": version},
                     root_attrs={"stac_discovery": {**item, "assets": {}}})
@@ -258,7 +268,7 @@ def write(cube: Cube, folder, *, name: str, version: str, title: str, descriptio
             years, map_depth, software_version)
     _json(folder / "item.json", {**item, "assets": _assets(folder, ds, base_url)})
     _crate(folder, title, description, name, version, licence, datasets, creator, started, ended,
-           software_version)
+           publisher, software_version)
     files = sorted(p for p in folder.rglob("*") if p.is_file())
     (folder / "checksums.txt").write_text(
         "".join(f"{_sha256(p)}  {p.relative_to(folder).as_posix()}\n" for p in files), encoding="utf-8")
@@ -355,7 +365,8 @@ The metadata follow CF-1.13, the DGGS Zarr convention and EOPF (`stac_discovery`
 
 `counts/{map_depth}` holds the records per taxon, year and HEALPix cell at depth {map_depth}, to
 combine with other HEALPix data: `records` (as published), `records_certain` (the lowest
-count) and `records_possible` (the highest, given the stated uncertainties). The variables
+count) and `records_possible` (the highest, given the stated uncertainties).
+`records_all_years` adds up the years of each taxon, for maps. The variables
 ending in `_total` add up all taxa and years, for maps.
 
 `rows` holds the full cube, one value per row in each array:
@@ -416,7 +427,7 @@ def _assets(folder, ds, base_url):
 
 
 def _stac_item(cube, title, description, name, version, licence, datasets, creator, ended,
-               years, bbox, software_version):
+               years, bbox, publisher, software_version):
     w, s, e, n = bbox
     return {
         "type": "Feature", "stac_version": "1.1.0",
@@ -430,6 +441,7 @@ def _stac_item(cube, title, description, name, version, licence, datasets, creat
             "datetime": None, "start_datetime": f"{years[0]:04d}-01-01T00:00:00Z",
             "end_datetime": f"{years[1]:04d}-12-31T23:59:59Z", "created": _utc(ended),
             "providers": [{"name": creator["name"], "url": creator["orcid"], "roles": ["processor"]},
+                          *([{**publisher, "roles": ["processor"]}] if publisher else []),
                           {"name": cube.provenance["cube"]["repository"], "roles": ["producer"],
                            "description": "The source datasets are listed in datasets.csv"}],
             "processing:datetime": _utc(ended),
@@ -452,7 +464,7 @@ def _utc(when: str) -> str:
 
 
 def _crate(folder, title, description, name, version, licence, datasets, creator, started, ended,
-           software_version):
+           publisher, software_version):
     ref = lambda i: {"@id": i}
     files = {"datasets.csv": ("Source datasets and their licences", "text/csv"),
              "recipe.json": ("Recipe and provenance", "application/json"),
@@ -486,6 +498,9 @@ def _crate(folder, title, description, name, version, licence, datasets, creator
          "object": [ref("recipe.json")] + [ref(u) for u in sources],
          "result": [*data, ref("datasets.csv")]},
     ]
+    if publisher:
+        graph.append({"@id": publisher["url"], "@type": "Organization", **publisher})
+        graph[1]["publisher"] = graph[4]["affiliation"] = ref(publisher["url"])
     for f, (label, media) in files.items():
         graph.append({"@id": f, "@type": "File", "name": label, "encodingFormat": media,
                       "contentSize": str((folder / f).stat().st_size), "sha256": _sha256(folder / f)})

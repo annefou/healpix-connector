@@ -1,10 +1,10 @@
 """Write the Celtic Sea whale, dolphin and porpoise cube as a folder ready to share.
 
-    pixi run -e test python examples/celtic_sea_cube_folder.py VERSION
+    pixi run -e test python examples/celtic_sea_cube_folder.py VERSION [WEB_ADDRESS]
 
 Reads OBIS, builds the cube, looks up the licence of every source dataset and
 writes ``data/cubes/celtic-sea-cetaceans/VERSION/`` (not committed). Nothing is
-uploaded. Needs the network, and committed code: the crate names the commit.
+uploaded; WEB_ADDRESS is where the folder will be served, for the STAC item. Needs the network, and committed code: the crate names the commit.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def main(version: str) -> None:
+def main(version: str, base_url: str | None = None) -> None:
     software = software_version()
     started = now()
     found = obis.search(Region.from_bbox(*BBOX), aphia_id=CETACEA)
@@ -58,9 +58,10 @@ def main(version: str) -> None:
         recipe={"connector": "obis", "aphia_id": CETACEA, "bbox": BBOX, "depth": c.depth,
                 "max_uncertainty_m": None, "script": "examples/celtic_sea_cube_folder.py"},
         datasets=datasets, bbox=BBOX, geoparquet=True, started=started, ended=ended, software_version=software,
+        base_url=base_url, publisher={"name": "LifeWatch ERIC", "url": "https://ror.org/04c04g438"},
         creator={"name": "Anne Fouilloux", "orcid": "https://orcid.org/0000-0002-1784-2920"})
     print(folder, f"{c.n_records:,} records, {len(datasets)} datasets")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:3])
