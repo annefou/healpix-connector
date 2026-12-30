@@ -140,7 +140,12 @@ counted on the EEA grid: 714
 
 `cube_files.write` saves it as a folder to share, with its sources and licence;
 [`examples/species_cube_folder.py`](examples/species_cube_folder.py) does this for whales, dolphins
-and porpoises in European seas. A cube counts per year, so its time step "1 January 2021" means
+and porpoises in European seas. **See the result on a map:**
+[all species since 1980](https://grid4earth.eu/gridlook-preview/#https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-2/cube.zarr/counts/10::varname=records_total::lat=55::lon=0::alt=9000000::boundlow=0::boundhigh=32::layers=coastlines) or
+[harbour porpoise in 2021](https://grid4earth.eu/gridlook-preview/#https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-2/cube.zarr/counts/10::varname=records::dimIndices_taxon=43::dimIndices_time=41::lat=55::lon=0::alt=9000000::boundlow=0::boundhigh=20::hidelowerbound=true::layers=coastlines)
+(a trial copy, so the address may change; zoom out to see all of Europe).
+
+A cube counts per year, so its time step "1 January 2021" means
 the whole of 2021. More records in a year can mean more observers, not more animals.
 
 ## Tutorials
