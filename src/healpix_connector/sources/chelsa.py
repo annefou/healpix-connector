@@ -28,8 +28,9 @@ SOURCE = {
     "version": "2.1",
     "reference_period": ["1981-01-01", "2010-12-31"],
     "url_template": (
-        "https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/1981-2010/bio/"
-        "CHELSA_bio{n}_1981-2010_V.2.1.tif"
+        # moved in October 2026; the address is the one given by EnviDat's catalogue
+        "https://zhc-c.s3.cloud.switch.ch/chelsa02/chelsa/global/bioclim/bio{n:02d}/1981-2010/"
+        "CHELSA_bio{n:02d}_1981-2010_V.2.1.tif"
     ),
 }
 

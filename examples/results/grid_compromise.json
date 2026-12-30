@@ -1,0 +1,100 @@
+{
+ "layer": "Mean annual air temperature (BIO1)",
+ "url": "https://zhc-c.s3.cloud.switch.ch/chelsa02/chelsa/global/bioclim/bio01/1981-2010/CHELSA_bio01_1981-2010_V.2.1.tif",
+ "stored_step_degC": 0.1,
+ "cell_area_km2": 0.633,
+ "difference_from_chelsa": {
+  "world_60S_84N": {
+   "positions": 3719295,
+   "grids": {
+    "healpix_13": {
+     "rmse_degC": 0.094,
+     "mean_degC": -0.0,
+     "p95_abs_degC": 0.093
+    },
+    "healpix_14": {
+     "rmse_degC": 0.075,
+     "mean_degC": -0.0,
+     "p95_abs_degC": 0.076
+    },
+    "healpix_12": {
+     "rmse_degC": 0.139,
+     "mean_degC": 0.0,
+     "p95_abs_degC": 0.136
+    },
+    "global_equal_area_6933": {
+     "rmse_degC": 0.096,
+     "mean_degC": -0.0,
+     "p95_abs_degC": 0.095
+    }
+   }
+  },
+  "north_of_55N": {
+   "positions": 351839,
+   "grids": {
+    "healpix_13": {
+     "rmse_degC": 0.108,
+     "mean_degC": 0.0002,
+     "p95_abs_degC": 0.137
+    },
+    "healpix_14": {
+     "rmse_degC": 0.082,
+     "mean_degC": 0.0001,
+     "p95_abs_degC": 0.104
+    },
+    "healpix_12": {
+     "rmse_degC": 0.166,
+     "mean_degC": 0.0005,
+     "p95_abs_degC": 0.218
+    },
+    "global_equal_area_6933": {
+     "rmse_degC": 0.127,
+     "mean_degC": -0.0,
+     "p95_abs_degC": 0.158
+    }
+   }
+  },
+  "europe": {
+   "positions": 152669,
+   "grids": {
+    "healpix_13": {
+     "rmse_degC": 0.137,
+     "mean_degC": -0.0002,
+     "p95_abs_degC": 0.206
+    },
+    "healpix_14": {
+     "rmse_degC": 0.107,
+     "mean_degC": -0.0002,
+     "p95_abs_degC": 0.166
+    },
+    "healpix_12": {
+     "rmse_degC": 0.208,
+     "mean_degC": -0.0002,
+     "p95_abs_degC": 0.32
+    },
+    "global_equal_area_6933": {
+     "rmse_degC": 0.137,
+     "mean_degC": -0.0006,
+     "p95_abs_degC": 0.212
+    },
+    "eea_3035": {
+     "rmse_degC": 0.131,
+     "mean_degC": -0.0001,
+     "p95_abs_degC": 0.201
+    }
+   }
+  }
+ },
+ "averages": {
+  "world": {
+   "lonlat_plain_degC": 5.92,
+   "weighted_by_area_degC": 14.21,
+   "healpix_plain_degC": 14.21
+  },
+  "europe": {
+   "lonlat_plain_degC": 8.99,
+   "weighted_by_area_degC": 10.27,
+   "healpix_plain_degC": 10.28
+  }
+ }
+}

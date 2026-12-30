@@ -20,8 +20,8 @@ from healpix_connector.sources import chelsa
 from healpix_connector.sources.geotiff import read_window
 
 WINDOW = (-6.0, 39.0, -5.0, 40.0)  # 1 degree of inland Iberia
-MONTHLY = ("https://os.zhdk.cloud.switch.ch/chelsav2/GLOBAL/climatologies/"
-           "1981-2010/{v}/CHELSA_{v}_{m:02d}_1981-2010_V.2.1.tif")
+MONTHLY = ("https://zhc-c.s3.cloud.switch.ch/chelsa02/chelsa/global/climatologies/"
+           "{v}/1981-2010/CHELSA_{v}_{m:02d}_1981-2010_V.2.1.tif")
 
 
 def monthly(var: str) -> np.ndarray:
