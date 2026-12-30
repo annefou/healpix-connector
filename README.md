@@ -196,6 +196,7 @@ pixi run -e test python examples/obis_region_records.py
 | `site_habitat_composition` | a protected site's habitat classes, with exact roll-up |
 | `coastal_connectivity` | open water, passages and basins across the land-sea interface |
 | `species_cube_folder`, `compare_with_waggitt` | a species cube ready to share, and its check against survey-based maps |
+| `grid_compromise` | how much a global climate layer changes on other grids, and what plain averages give |
 | `verify_chelsa_scaling` | checking a published dataset's undeclared scaling |
 
 ### Results worth singling out

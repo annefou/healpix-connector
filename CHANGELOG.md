@@ -8,6 +8,10 @@ version may change the public API.
 ### Added
 - `Cube.in_site`: records per taxon and year inside one site, such as a Natura 2000 site, with the lowest and highest count that the stated uncertainties allow.
 - Example `natura2000_site_counts.py`: GBIF records in a small Natura 2000 site, and in the EEA squares that it touches.
+- Example `grid_compromise.py`: a global CHELSA layer moved to HEALPix and to two projected grids, with the same measures for each.
+
+### Fixed
+- CHELSA moved its files in October 2026, and the old address refuses requests. `sources.chelsa` uses the new one. The tutorials give the same values with it. Annual precipitation (BIO12) differs slightly in the new files: 690.8 instead of 691.2 kg m-2 in the window of `verify_chelsa_scaling.py`.
 
 ## 0.7.0 (2026-12-30)
 
