@@ -28,6 +28,7 @@ project:
         - file: notebooks/02_equal_area.ipynb
         - file: notebooks/03_changing_scale.ipynb
         - file: notebooks/04_reporting_grids.ipynb
+        - file: notebooks/05_species_cubes.ipynb
     - title: API reference
       children:
         - file: docs/api/api.md

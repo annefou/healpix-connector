@@ -74,6 +74,28 @@ def test_a_cube_comes_back_as_it_was_written(tmp_path):
     pd.testing.assert_frame_equal(back.at_depth(8), c.at_depth(8), check_dtype=False)
 
 
+def test_a_cube_opens_at_a_web_address(tmp_path):
+    # needs fsspec and aiohttp, which the cube extra declares: do not skip without them
+    import functools
+    import http.server
+    import threading
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    c = made()
+    write(tmp_path / "x", c)
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=tmp_path)) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            address = f"http://127.0.0.1:{server.server_port}/x"
+            pd.testing.assert_frame_equal(cube_files.read(address).table, c.table, check_dtype=False)
+            assert open_source(f"{address}/cube.zarr", "records_total", group="counts/10").dataset.sizes["cells"] > 0
+        finally:
+            server.shutdown()
+
+
 def test_the_same_cube_gives_the_same_bytes_and_is_never_overwritten(tmp_path):
     a, b = write(tmp_path / "a"), write(tmp_path / "b")
     assert (a / "checksums.txt").read_text() == (b / "checksums.txt").read_text()

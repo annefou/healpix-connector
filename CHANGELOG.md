@@ -3,6 +3,14 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor
 version may change the public API.
 
+## Unreleased
+
+### Added
+- Tutorial 05: use a species cube at a web address, without downloading it.
+
+### Fixed
+- The `cube` extra installs `fsspec` and `aiohttp`. Without them, opening a cube at a web address failed after a normal installation.
+
 ## 0.5.1 (2026-12-30)
 
 ### Added
