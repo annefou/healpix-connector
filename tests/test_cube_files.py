@@ -260,3 +260,12 @@ def test_many_taxa_do_not_make_many_files(tmp_path, monkeypatch):
     assert ds["records"].encoding["chunks"][0] == 1
     assert (ds["records"].sum(("time", "cells")) == 1).all()
     assert [int(ds["records"][k, k % 3, 0]) for k in range(40)] == [1] * 40
+
+
+def test_longitudes_in_the_files_run_from_minus_180_to_180(tmp_path):
+    pq = pytest.importorskip("pyarrow.parquet")
+    c = cube.build([rec(lon=-10.0), rec(lon=3.0), rec(lon=-179.5)])
+    folder = write(tmp_path / "x", c, geoparquet=True)
+    geo = json.loads(pq.read_table(folder / "counts.parquet").schema.metadata[b"geo"])
+    for box in (geo["columns"]["geometry"]["bbox"], json.loads((folder / "item.json").read_text())["bbox"]):
+        assert [round(v, 6) for v in box] == [-179.5, 50.0, 3.0, 50.0]
