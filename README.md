@@ -75,7 +75,12 @@ Climate DT also needs a DestinE account and the `climatedt` pixi environment.
 - **Species cubes.** Count records per species, year and cell, store the cube once at the finest
   HEALPix level, and compute coarser cells or the EEA grid from it on request, with a lowest and
   highest count where positions are uncertain. Saved as Zarr v3 with its source datasets,
-  licence, STAC item and RO-Crate. Counts are records, not abundance.
+  licence, STAC item and RO-Crate. Counts are records, not abundance. Tested with 2.4 million
+  records.
+- **Protected areas and indicators.** Read site boundaries (Natura 2000, EUNIS or any GeoJSON),
+  tag the records inside them, and compute the share of one area that lies in another, with
+  bounds for the cells on the boundary, or what changed between two dates.
+- **Plant traits.** Read a [TRY](https://www.try-db.org) export and place its measurements on cells.
 - **Regions, classes and scale.** A region becomes a set of cells with its area bracketed rather
   than guessed; a categorical layer reduces to the share of each cell's area per class, not a
   majority vote, so minority habitats survive; and a store coarsens by the NESTED parent
@@ -103,8 +108,40 @@ print(f"taxonomy {name['backbone']}, datasets {len(res.provenance['datasets'])},
 ```
 327 records on 16 cells
 each cell 649 km2, at every latitude
-taxonomy WoRMS, datasets 10, retrieved 2026-12-26
+taxonomy WoRMS, datasets 10, retrieved 2026-12-30
 ```
+
+### A species cube
+
+With the extras `[biodiversity,cube]`, the same kind of request becomes a cube of counts, on
+HEALPix cells or on the official European grid:
+
+```python
+from healpix_connector import cube
+from healpix_connector.connectors import obis
+from healpix_connector.region import Region
+from healpix_connector.reporting import ReportingGrid
+
+box = (-9.5, 42.0, -8.5, 43.0)
+found = obis.search(Region.from_bbox(*box), aphia_id=2688)  # whales, dolphins and porpoises
+c = cube.build(found.records, provenance=found.provenance)
+
+cells = c.at_depth(8)                                  # counts on 649 km2 HEALPix cells
+squares = c.on_grid(ReportingGrid.eea(10_000.0, box))  # the same cube on the 10 km EEA grid
+
+print(f"{c.n_records} records of {len(c.taxa)} taxa, {c.table['year'].min()} to {c.table['year'].max()}")
+print(f"counted on the EEA grid: {squares['n'].sum()}")
+```
+
+```
+714 records of 17 taxa, 1943 to 2026
+counted on the EEA grid: 714
+```
+
+`cube_files.write` saves it as a folder to share, with its sources and licence;
+[`examples/species_cube_folder.py`](examples/species_cube_folder.py) does this for whales, dolphins
+and porpoises in European seas. A cube counts per year, so its time step "1 January 2021" means
+the whole of 2021. More records in a year can mean more observers, not more animals.
 
 ## Tutorials
 
@@ -191,26 +228,27 @@ Changes between versions are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22904850.svg)](https://doi.org/10.5281/zenodo.22904850)
 
-Cite the **version you used**. Every result carries it as `producer` (e.g. `"healpix-connector 0.5.0"`) in its provenance.
+Cite the **version you used**. Every result carries it as `producer` (e.g. `"healpix-connector 0.5.1"`) in its provenance.
 
-> Fouilloux, A., & LifeWatch ERIC (2026). *healpix-connector: connect existing data repositories to the HEALPix grid, with declared support, valid time and uncertainty* (Version 0.5.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25786465
+> Fouilloux, A., & LifeWatch ERIC (2026). *healpix-connector: connect existing data repositories to the HEALPix grid, with declared support, valid time and uncertainty* (Version 0.5.1) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25791938
 
 ```bibtex
-@software{healpix_connector_0_5_0,
+@software{healpix_connector_0_5_1,
   author    = {Fouilloux, Anne and {LifeWatch ERIC}},
   title     = {healpix-connector: connect existing data repositories to the HEALPix grid,
                with declared support, valid time and uncertainty},
-  version   = {0.5.0},
+  version   = {0.5.1},
   year      = {2026},
   publisher = {Zenodo},
-  doi       = {10.5281/zenodo.25786465},
-  url       = {https://doi.org/10.5281/zenodo.25786465}
+  doi       = {10.5281/zenodo.25791938},
+  url       = {https://doi.org/10.5281/zenodo.25791938}
 }
 ```
 
 | Release | DOI |
 |---|---|
 | all versions (concept DOI, resolves to the latest) | [10.5281/zenodo.22904850](https://doi.org/10.5281/zenodo.22904850) |
+| v0.5.1 | [10.5281/zenodo.25791938](https://doi.org/10.5281/zenodo.25791938) |
 | v0.5.0 | [10.5281/zenodo.25786465](https://doi.org/10.5281/zenodo.25786465) |
 | v0.4.0 | [10.5281/zenodo.25767325](https://doi.org/10.5281/zenodo.25767325) |
 | v0.3.0 | [10.5281/zenodo.25657881](https://doi.org/10.5281/zenodo.25657881) |
@@ -228,6 +266,7 @@ Citing this library does not cite the data. Each repository has its own rules, a
 | **GBIF**, published results | The **download DOI**, as GBIF requires; also state the taxonomy (`checklistKey`). Make a download for anything you publish: search results have no DOI. | `gbif.download_records(...).provenance`: `doi`, `checklist_key`, `download_created`, `predicate` |
 | GBIF, exploration | Not citable as it stands (no DOI). | `gbif.search(...).provenance`: `params`, `checklist_key`, `retrieved_at` |
 | **OBIS** | OBIS mints no DOI for a query: cite **each dataset**, plus the retrieval date. | `obis.search(...).provenance`: `datasets`, `retrieved_at`; then `obis.dataset_metadata(id)` for each dataset's `citation` and `doi` (`None` when it has none) |
+| **Species cubes** | The cube's DOI if it has one, and its source datasets. The licence is the most restrictive of theirs. | the cube's folder: `datasets.csv` (citation and licence of each), `README.md`, `ro-crate-metadata.json` |
 | **Darwin Core Archive** (IPT, OBIS export) | The archive's DOI where its EML states one, otherwise its title and package id. | `dwca.read(...).provenance`: `archive_doi`, `archive_title`, `retrieved_at` |
 | **CHELSA** v2.1 | Karger et al., CHELSA v2.1, EnviDat, [10.16904/envidat.228](https://doi.org/10.16904/envidat.228) (CC0-1.0), and the CHELSA paper: Karger et al. (2017), *Scientific Data* 4, 170122, [10.1038/sdata.2017.122](https://doi.org/10.1038/sdata.2017.122). | `sample.provenance(src, depth)`: `dataset_doi`, `license`; the STAC item has a `cite-as` link |
 | **Climate DT** (Destination Earth) | No DOI. Name the model, experiment, generation, resolution and period, and follow the terms of use of your DestinE access. | `climatedt.SOURCE`, `climatedt_gen2.json`; the dataset's `source`, `source_access` and `resampling_method` attributes |
