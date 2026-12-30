@@ -33,6 +33,27 @@ def disc_cells(lon: float, lat: float, radius_m: float, depth: int) -> np.ndarra
         delta_depth=min(4, 29 - int(depth)), ellipsoid=ELLIPSOID, flat=True)[0], dtype=np.uint64)
 
 
+def _xyz(lon, lat) -> np.ndarray:
+    """Positions on the WGS84 ellipsoid as metres from the Earth's centre."""
+    a, e2 = 6378137.0, 6.69437999014e-3
+    x, y = np.radians(np.asarray(lon, dtype=float)), np.radians(np.asarray(lat, dtype=float))
+    n = a / np.sqrt(1 - e2 * np.sin(y) ** 2)
+    return np.stack([n * np.cos(y) * np.cos(x), n * np.cos(y) * np.sin(x), n * (1 - e2) * np.sin(y)], axis=-1)
+
+
+def distance_to_cells_m(lon, lat, cells, depth: int) -> np.ndarray:
+    """Metres from each position to the nearest centre of ``cells``, in a straight line.
+
+    The line through the Earth is shorter than the way over it by 1 m at 100 km.
+    """
+    from healpix_geo import nested
+
+    there = _xyz(*nested.healpix_to_lonlat(np.asarray(cells, dtype=np.uint64), np.uint8(depth), ellipsoid=ELLIPSOID))
+    here, inverse = np.unique(_xyz(lon, lat), axis=0, return_inverse=True)
+    near = np.array([np.sqrt(((there - p) ** 2).sum(axis=1).min()) for p in here])
+    return near[inverse.ravel()]
+
+
 def footprint_cells(lon: float, lat: float, radius_m: float | None, depth: int) -> tuple[np.ndarray, bool]:
     """Cells covered by a record's uncertainty disc.
 
