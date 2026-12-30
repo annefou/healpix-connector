@@ -158,7 +158,8 @@ Rendered at **<https://annefou.github.io/healpix-connector/>**, with an
 network connection. Start with
 [`01_getting_started`](notebooks/01_getting_started.ipynb): depth and equal area, regions,
 connectors, and what a result obliges you to cite. To use a species cube that is already
-online, go straight to [`05_species_cubes`](notebooks/05_species_cubes.ipynb).
+online, go straight to [`05_species_cubes`](notebooks/05_species_cubes.ipynb);
+[`06_sea_depth`](notebooks/06_sea_depth.ipynb) then combines it with the depth of the sea.
 
 ```bash
 pixi run -e notebooks jupyter lab notebooks/01_getting_started.ipynb
