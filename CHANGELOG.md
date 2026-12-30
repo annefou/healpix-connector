@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor
 version may change the public API.
 
-## Unreleased
+## 0.5.1 (2026-12-30)
 
 ### Added
 - Example: a cube of whales, dolphins and porpoises in European seas (`examples/species_cube_folder.py`), compared with the survey-based density maps of Waggitt et al. 2020 (`examples/compare_with_waggitt.py`). A second cube starts in 1980.
