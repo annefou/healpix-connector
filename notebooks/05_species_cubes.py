@@ -55,7 +55,7 @@ sys.path.insert(0, ".")
 from tutorial_plots import PLATE, basemap, draw_cells, wrap180
 
 CUBE = ("https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/"
-        "cubes/european-seas-cetaceans-since-1980/2026-12-30-4")
+        "cubes/european-seas-cetaceans-since-1980/2026-12-30-5")
 BLUES = LinearSegmentedColormap.from_list(
     "blues", ["#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"])
 
@@ -254,7 +254,7 @@ for reason, count in cube.left_out.items():
     print(f"{count:>8,}  {reason}")
 
 # %% [markdown]
-# The [description beside the cube](https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-4/README.md)
+# The [description beside the cube](https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-5/README.md)
 # also names the datasets that were left out because of their licence. One of
 # them covers the Azores, so the sea there looks emptier than it is.
 #

@@ -43,7 +43,7 @@ sys.path.insert(0, ".")
 from tutorial_plots import PLATE, draw_cells, equal_area
 
 CUBE = ("https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/"
-        "cubes/european-seas-cetaceans-since-1980/2026-12-30-4")
+        "cubes/european-seas-cetaceans-since-1980/2026-12-30-5")
 BLUES = LinearSegmentedColormap.from_list(
     "blues", ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"])
 
@@ -202,7 +202,7 @@ for level in (5, 6, 7):
 # ## 7. Cite the data
 #
 # Cite the source datasets in
-# [`datasets.csv`](https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-4/datasets.csv).
+# [`datasets.csv`](https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-5/datasets.csv).
 # The cube is CC-BY-NC, and at a trial address that may move.
 #
 # ## Your turn

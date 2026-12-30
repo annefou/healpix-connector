@@ -10,10 +10,12 @@ permissions:
   contents: read
 
 concurrency:
-  # One deploy at a time, and let a newer commit win; never cancel a run that is
-  # already mid-deploy, because a half-published site is worse than a stale one.
-  group: pages
-  cancel-in-progress: false
+  # On main: one deploy at a time, and let a newer commit win; never cancel a run
+  # that is already mid-deploy, because a half-published site is worse than a stale one.
+  # A pull request only builds. It has its own group, so that it cannot cancel a
+  # deploy that is waiting, and a new push replaces its older build.
+  group: ${{ github.event_name == 'pull_request' && format('pages-{0}', github.ref) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
