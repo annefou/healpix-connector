@@ -3,8 +3,9 @@
     pixi run -e test python examples/species_cube_folder.py CUBE VERSION [WEB_ADDRESS]
 
 CUBE is ``celtic-sea-cetaceans`` (seconds), ``european-seas-cetaceans`` (0.9 million
-records, about 5 minutes to read) or ``celtic-sea-all-species`` (2.4 million, about
-20 minutes). The records of the last two are kept in ``data/records/`` and used again
+records, about 5 minutes to read), ``european-seas-cetaceans-since-1980`` (the same
+records, without the earlier years) or ``celtic-sea-all-species`` (2.4 million, about
+20 minutes). Large sets of records are kept in ``data/records/`` and used again
 if present. Reads OBIS, leaves out the datasets whose licence cannot
 be used, builds the cube and writes ``data/cubes/CUBE/VERSION/`` (not committed).
 Nothing is uploaded; WEB_ADDRESS is where the folder will be served, for the STAC
@@ -38,6 +39,11 @@ CUBES = {
     "european-seas-cetaceans": {
         "bbox": EUROPEAN_SEAS, "aphia_id": 2688, "max_uncertainty_m": 50_000.0,
         "title": "Whales, dolphins and porpoises in European seas: records per species, year and cell",
+        "description": f"Occurrence records of Cetacea {EUROPE} Records with a stated uncertainty above 50 km are left out."},
+    "european-seas-cetaceans-since-1980": {
+        "bbox": EUROPEAN_SEAS, "aphia_id": 2688, "max_uncertainty_m": 50_000.0,
+        "since": 1980, "records": "european-seas-cetaceans",
+        "title": "Whales, dolphins and porpoises in European seas since 1980: records per species, year and cell",
         "description": f"Occurrence records of Cetacea {EUROPE} Records with a stated uncertainty above 50 km are left out."},
     "celtic-sea-all-species": {
         # A few records are uncertain by up to 2,932 km: they could be in any cell
@@ -74,7 +80,7 @@ def read(name: str, bbox, aphia_id: int | None):
 def main(name: str, version: str, base_url: str | None = None) -> None:
     software, about = software_version(), CUBES[name]
     limit = about["max_uncertainty_m"]
-    records, provenance, started = read(name, about["bbox"], about["aphia_id"])
+    records, provenance, started = read(about.get("records", name), about["bbox"], about["aphia_id"])
     with ThreadPoolExecutor(4) as pool:
         datasets = {d["dataset_id"]: d for d in pool.map(obis.dataset_metadata, {r["dataset_id"] for r in records})}
     refused = sorted((d for d in datasets.values() if not cube_files.licence_id(d["license"])), key=lambda d: d["title"])
@@ -85,6 +91,12 @@ def main(name: str, version: str, base_url: str | None = None) -> None:
     if refused:
         description += (f" {n_refused:,} records of {len(refused)} datasets are left out because their licence is "
                         f"missing, unclear or cannot be combined: {'; '.join(d['title'] for d in refused)}.")
+
+    since = about.get("since")
+    if since:  # records without a usable year stay, so that the cube counts them as left out
+        n = len(records)
+        records = [r for r in records if (cube._year(r)[0] or since) >= since]
+        description += f" {n - len(records):,} records from before {since} are left out."
 
     c = cube.build(records, provenance=provenance, max_uncertainty_m=limit)
     # only the datasets whose records are in the cube, not those left out entirely
@@ -97,7 +109,7 @@ def main(name: str, version: str, base_url: str | None = None) -> None:
         c, ROOT / "data" / "cubes" / name / version, name=name, version=version,
         title=about["title"], description=description,
         recipe={"connector": "obis", "aphia_id": about["aphia_id"], "bbox": about["bbox"], "depth": c.depth,
-                "max_uncertainty_m": limit, "script": "examples/species_cube_folder.py",
+                "max_uncertainty_m": limit, "since": since, "script": "examples/species_cube_folder.py",
                 "datasets_left_out": [{"dataset_id": d["dataset_id"], "title": d["title"], "license": d["license"]}
                                       for d in refused]},
         datasets=used, bbox=about["bbox"], geoparquet=True, started=started, ended=now(), software_version=software,
