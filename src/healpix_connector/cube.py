@@ -147,7 +147,8 @@ class Cube:
 
         lon, lat = nested.healpix_to_lonlat(self.table["cell"].to_numpy(dtype=np.uint64),
                                             np.uint8(self.depth), ellipsoid=ELLIPSOID)
-        return np.asarray(lon), np.asarray(lat)
+        # the library gives 0 to 360; files and maps expect -180 to 180
+        return (np.asarray(lon) + 180.0) % 360.0 - 180.0, np.asarray(lat)
 
     def _check_footprints(self, area_m2: float) -> None:
         r = self.table["uncertainty_m"].to_numpy(dtype=float)

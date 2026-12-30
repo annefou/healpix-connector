@@ -3,6 +3,11 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor
 version may change the public API.
 
+## Unreleased
+
+### Fixed
+- `cube_files`: the points of the GeoParquet file, and the STAC bounding box when none is given, had longitudes from 0 to 360, so places west of Greenwich could be drawn in the wrong place. They now run from -180 to 180.
+
 ## 0.5.0 (2026-12-30)
 
 ### Added
