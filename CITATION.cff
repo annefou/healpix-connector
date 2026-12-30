@@ -19,7 +19,7 @@ abstract: >-
 type: software
 license: MIT
 repository-code: "https://github.com/annefou/healpix-connector"
-version: "0.6.0"  # Version DOI pending (v0.6.0): Zenodo makes it at the release
+version: "0.6.0"
 date-released: "2026-12-30"
 authors:
   - family-names: "Fouilloux"
@@ -52,6 +52,9 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.25791938"
     description: "Version DOI (v0.5.1)"
+  - type: doi
+    value: "10.5281/zenodo.25793318"
+    description: "Version DOI (v0.6.0)"
 keywords:
   - HEALPix
   - DGGS
