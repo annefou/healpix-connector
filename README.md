@@ -147,8 +147,8 @@ counted on the EEA grid: 714
 `cube_files.write` saves it as a folder to share, with its sources and licence;
 [`examples/species_cube_folder.py`](examples/species_cube_folder.py) does this for whales, dolphins
 and porpoises in European seas. **See the result on a map:**
-[all species since 1980](https://grid4earth.eu/gridlook-preview/#https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-4/cube.zarr/counts/10::varname=records_total::lat=55::lon=0::alt=9000000::boundlow=0::boundhigh=32::layers=coastlines) or
-[harbour porpoise in 2021](https://grid4earth.eu/gridlook-preview/#https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-4/cube.zarr/counts/10::varname=records::dimIndices_taxon=43::dimIndices_time=41::lat=55::lon=0::alt=9000000::boundlow=0::boundhigh=20::hidelowerbound=true::layers=coastlines)
+[all species since 1980](https://grid4earth.eu/gridlook-preview/#https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-5/cube.zarr/counts/10::varname=records_total::lat=55::lon=0::alt=9000000::boundlow=0::boundhigh=32::layers=coastlines) or
+[harbour porpoise in 2021](https://grid4earth.eu/gridlook-preview/#https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-5/cube.zarr/counts/10::varname=records::dimIndices_taxon=43::dimIndices_time=41::lat=55::lon=0::alt=9000000::boundlow=0::boundhigh=20::hidelowerbound=true::layers=coastlines)
 (a trial copy, so the address may change; zoom out to see all of Europe).
 
 A cube counts per year, so its time step "1 January 2021" means
@@ -243,26 +243,27 @@ Changes between versions are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22904850.svg)](https://doi.org/10.5281/zenodo.22904850)
 
-Cite the **version you used**. Every result carries it as `producer` (e.g. `"healpix-connector 0.6.0"`) in its provenance.
+Cite the **version you used**. Every result carries it as `producer` (e.g. `"healpix-connector 0.7.0"`) in its provenance.
 
-> Fouilloux, A., & LifeWatch ERIC (2026). *healpix-connector: connect existing data repositories to the HEALPix grid, with declared support, valid time and uncertainty* (Version 0.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25793318
+> Fouilloux, A., & LifeWatch ERIC (2026). *healpix-connector: connect existing data repositories to the HEALPix grid, with declared support, valid time and uncertainty* (Version 0.7.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25802052
 
 ```bibtex
 @software{healpix_connector_0_6_0,
   author    = {Fouilloux, Anne and {LifeWatch ERIC}},
   title     = {healpix-connector: connect existing data repositories to the HEALPix grid,
                with declared support, valid time and uncertainty},
-  version   = {0.6.0},
+  version   = {0.7.0},
   year      = {2026},
   publisher = {Zenodo},
-  doi       = {10.5281/zenodo.25793318},
-  url       = {https://doi.org/10.5281/zenodo.25793318}
+  doi       = {10.5281/zenodo.25802052},
+  url       = {https://doi.org/10.5281/zenodo.25802052}
 }
 ```
 
 | Release | DOI |
 |---|---|
 | all versions (concept DOI, resolves to the latest) | [10.5281/zenodo.22904850](https://doi.org/10.5281/zenodo.22904850) |
+| v0.7.0 | [10.5281/zenodo.25802052](https://doi.org/10.5281/zenodo.25802052) |
 | v0.6.0 | [10.5281/zenodo.25793318](https://doi.org/10.5281/zenodo.25793318) |
 | v0.5.1 | [10.5281/zenodo.25791938](https://doi.org/10.5281/zenodo.25791938) |
 | v0.5.0 | [10.5281/zenodo.25786465](https://doi.org/10.5281/zenodo.25786465) |

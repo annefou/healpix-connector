@@ -42,7 +42,7 @@ from healpix_connector import cube_files
 from healpix_connector.sample import open_source
 
 CUBE = ("https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/"
-        "cubes/european-seas-cetaceans-since-1980/2026-12-30-4")
+        "cubes/european-seas-cetaceans-since-1980/2026-12-30-5")
 SEA_DEPTH = "https://data.grid4earth.eu/converted/gebco-2024/p2026-12-01/gebco-2024_L3_C{tile}.zarr"
 
 # %% [markdown]
@@ -237,7 +237,7 @@ for name in ("Ziphius cavirostris", "Stenella coeruleoalba", "Globicephala melas
 # ## 7. Cite the data
 #
 # - Records: the source datasets in
-#   [`datasets.csv`](https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-4/datasets.csv)
+#   [`datasets.csv`](https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-5/datasets.csv)
 #   (the cube is CC-BY-NC, and at a trial address that may move).
 # - Depth: GEBCO Compilation Group (2024), GEBCO 2024 Grid,
 #   [doi:10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f](https://doi.org/10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f).

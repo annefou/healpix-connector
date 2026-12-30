@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A new push to a pull request replaces the tests of the older one. On main every
+  # commit has its own group, so its tests always finish.
+  group: tests-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     strategy:
