@@ -1,14 +1,18 @@
-"""Write the Celtic Sea whale, dolphin and porpoise cube as a folder ready to share.
+"""Write a Celtic Sea species cube as a folder ready to share.
 
-    pixi run -e test python examples/celtic_sea_cube_folder.py VERSION [WEB_ADDRESS]
+    pixi run -e test python examples/celtic_sea_cube_folder.py CUBE VERSION [WEB_ADDRESS]
 
-Reads OBIS, builds the cube, looks up the licence of every source dataset and
-writes ``data/cubes/celtic-sea-cetaceans/VERSION/`` (not committed). Nothing is
-uploaded; WEB_ADDRESS is where the folder will be served, for the STAC item. Needs the network, and committed code: the crate names the commit.
+CUBE is ``celtic-sea-cetaceans`` (seconds) or ``celtic-sea-all-species`` (2.4 million
+records: reading them takes about 20 minutes, so they are kept in ``data/records/``
+and used again if present). Reads OBIS, leaves out the datasets whose licence cannot
+be used, builds the cube and writes ``data/cubes/CUBE/VERSION/`` (not committed).
+Nothing is uploaded; WEB_ADDRESS is where the folder will be served, for the STAC
+item. Needs the network, and committed code: the crate names the commit.
 """
 
 from __future__ import annotations
 
+import pickle
 import subprocess
 import sys
 from collections import Counter
@@ -21,9 +25,19 @@ from healpix_connector.connectors import obis
 from healpix_connector.region import Region
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "celtic-sea-cetaceans"
 BBOX = (-11.0, 48.0, -5.0, 52.0)
-CETACEA = 2688  # WoRMS AphiaID
+WHERE = "published by OBIS in the box 11 to 5 degrees west, 48 to 52 degrees north, counted per taxon, year and HEALPix cell."
+CUBES = {
+    "celtic-sea-cetaceans": {
+        "aphia_id": 2688, "max_uncertainty_m": None,  # WoRMS AphiaID of Cetacea
+        "title": "Whales, dolphins and porpoises in the Celtic Sea: records per species, year and cell",
+        "description": f"Occurrence records of Cetacea {WHERE}"},
+    "celtic-sea-all-species": {
+        # A few records are uncertain by up to 2,932 km: they could be in any cell
+        "aphia_id": None, "max_uncertainty_m": 10_000.0,
+        "title": "All species in the Celtic Sea: records per species, year and cell",
+        "description": f"Occurrence records of all taxa {WHERE} Records with a stated uncertainty above 10 km are left out."},
+}
 
 
 def software_version() -> str:
@@ -37,31 +51,53 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def main(version: str, base_url: str | None = None) -> None:
-    software = software_version()
+def read(name: str, aphia_id: int | None):
+    """The records, their provenance and when reading them started."""
+    kept = ROOT / "data" / "records" / f"{name}.pkl"
+    if aphia_id is None and kept.exists():
+        return pickle.loads(kept.read_bytes())  # written by this script
     started = now()
-    found = obis.search(Region.from_bbox(*BBOX), aphia_id=CETACEA)
-    c = cube.build(found.records, provenance=found.provenance)
+    found = obis.search(Region.from_bbox(*BBOX), aphia_id=aphia_id, max_records=3_500_000)
+    if aphia_id is None:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_bytes(pickle.dumps((found.records, found.provenance, started), protocol=5))
+    return found.records, found.provenance, started
+
+
+def main(name: str, version: str, base_url: str | None = None) -> None:
+    software, about = software_version(), CUBES[name]
+    limit = about["max_uncertainty_m"]
+    records, provenance, started = read(name, about["aphia_id"])
+    with ThreadPoolExecutor(4) as pool:
+        datasets = {d["dataset_id"]: d for d in pool.map(obis.dataset_metadata, {r["dataset_id"] for r in records})}
+    refused = sorted((d for d in datasets.values() if not cube_files.licence_id(d["license"])), key=lambda d: d["title"])
+    ids = {d["dataset_id"] for d in refused}
+    n_refused = sum(r["dataset_id"] in ids for r in records)
+    records = [r for r in records if r["dataset_id"] not in ids]
+    description = about["description"]
+    if refused:
+        description += (f" {n_refused:,} records of {len(refused)} datasets are left out because their licence is "
+                        f"missing, unclear or cannot be combined: {'; '.join(d['title'] for d in refused)}.")
+
+    c = cube.build(records, provenance=provenance, max_uncertainty_m=limit)
     # only the datasets whose records are in the cube, not those left out entirely
-    counts = Counter(r["dataset_id"] for r in found.records if cube._year(r)[1] is None)
+    counts = Counter(r["dataset_id"] for r in records
+                     if cube._year(r)[1] is None and not (limit and cube._uncertainty(r) > limit))
     if sum(counts.values()) != c.n_records:
         raise SystemExit("the records counted per dataset are not those in the cube")
-    with ThreadPoolExecutor(4) as pool:
-        datasets = list(pool.map(obis.dataset_metadata, counts))
-    ended = now()
-    datasets = sorted(({**d, "records": counts[d["dataset_id"]]} for d in datasets), key=lambda d: -d["records"])
+    used = sorted(({**datasets[k], "records": n} for k, n in counts.items()), key=lambda d: -d["records"])
     folder = cube_files.write(
-        c, ROOT / "data" / "cubes" / NAME / version, name=NAME, version=version,
-        title="Whales, dolphins and porpoises in the Celtic Sea: records per species, year and cell",
-        description="Occurrence records of Cetacea published by OBIS in the box 11 to 5 degrees west, "
-                    "48 to 52 degrees north, counted per taxon, year and HEALPix cell.",
-        recipe={"connector": "obis", "aphia_id": CETACEA, "bbox": BBOX, "depth": c.depth,
-                "max_uncertainty_m": None, "script": "examples/celtic_sea_cube_folder.py"},
-        datasets=datasets, bbox=BBOX, geoparquet=True, started=started, ended=ended, software_version=software,
+        c, ROOT / "data" / "cubes" / name / version, name=name, version=version,
+        title=about["title"], description=description,
+        recipe={"connector": "obis", "aphia_id": about["aphia_id"], "bbox": BBOX, "depth": c.depth,
+                "max_uncertainty_m": limit, "script": "examples/celtic_sea_cube_folder.py",
+                "datasets_left_out": [{"dataset_id": d["dataset_id"], "title": d["title"], "license": d["license"]}
+                                      for d in refused]},
+        datasets=used, bbox=BBOX, geoparquet=True, started=started, ended=now(), software_version=software,
         base_url=base_url, publisher={"name": "LifeWatch ERIC", "url": "https://ror.org/04c04g438"},
         creator={"name": "Anne Fouilloux", "orcid": "https://orcid.org/0000-0002-1784-2920"})
-    print(folder, f"{c.n_records:,} records, {len(datasets)} datasets")
+    print(folder, f"{c.n_records:,} records, {len(used)} datasets, left out: {c.left_out}")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:4])

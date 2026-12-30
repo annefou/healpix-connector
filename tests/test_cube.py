@@ -165,3 +165,11 @@ def test_a_slashed_date_counts_when_its_year_is_clear(date, year):
 def test_dates_already_understood_are_not_called_year_only():
     c = cube.build([rec(date=d) for d in ("2019-05-01", "2019", "2019-05-01/2019-05-09", "2019-05-01/09")])
     assert c.n_records == 4 and c.provenance["cube"]["year_only_dates"] == 0
+
+
+def test_a_date_in_the_future_is_left_out_and_counted():
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc).year
+    c = cube.build([rec(date=f"{now}-01-01"), rec(date=f"{now + 1}-06-26/{now + 1}-06-26"), rec(date=str(now + 2))])
+    assert c.table["year"].tolist() == [now] and c.left_out == {"date in the future": 2}

@@ -30,7 +30,7 @@ A record is placed in the year of its ``eventDate``, or in its ``year`` when it 
 no ``eventDate``. A date such as ``10/06/2016``
 does not say which number is the month, but its year is clear, so it counts;
 ``provenance["cube"]["year_only_dates"]`` says how many did. One whose date spans two
-years, or cannot be read, is left out and counted in ``Cube.left_out``, and so is
+years, is in the future or cannot be read, is left out and counted in ``Cube.left_out``, and so is
 a record that states the taxon was absent.
 """
 
@@ -40,6 +40,7 @@ import math
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
 import numpy as np
 
@@ -88,7 +89,7 @@ def _slashed_year(date) -> int | None:
     return years.pop() if len(years) == 1 else None
 
 
-def _year(record) -> tuple[int | None, str | None]:
+def _read_year(record) -> tuple[int | None, str | None]:
     """The record's year, or None and why it has none."""
     date = record.get("eventDate")
     if date is None or not str(date).strip():
@@ -103,6 +104,14 @@ def _year(record) -> tuple[int | None, str | None]:
     first = int(interval[0].astype("datetime64[Y]").astype(int)) + 1970
     last = int((interval[1] - np.timedelta64(1, "s")).astype("datetime64[Y]").astype(int)) + 1970
     return (first, None) if first == last else (None, "date spans several years")
+
+
+def _year(record) -> tuple[int | None, str | None]:
+    """As :func:`_read_year`, but a year that has not come yet is a mistake."""
+    year, why = _read_year(record)
+    if year is not None and year > datetime.now(timezone.utc).year:
+        return None, "date in the future"
+    return year, why
 
 
 def _uncertainty(record) -> float:
