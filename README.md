@@ -244,26 +244,27 @@ Changes between versions are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22904850.svg)](https://doi.org/10.5281/zenodo.22904850)
 
-Cite the **version you used**. Every result carries it as `producer` (e.g. `"healpix-connector 0.7.0"`) in its provenance.
+Cite the **version you used**. Every result carries it as `producer` (e.g. `"healpix-connector 0.7.1"`) in its provenance.
 
-> Fouilloux, A., & LifeWatch ERIC (2026). *healpix-connector: connect existing data repositories to the HEALPix grid, with declared support, valid time and uncertainty* (Version 0.7.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25802052
+> Fouilloux, A., & LifeWatch ERIC (2026). *healpix-connector: connect existing data repositories to the HEALPix grid, with declared support, valid time and uncertainty* (Version 0.7.1) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25805094
 
 ```bibtex
-@software{healpix_connector_0_6_0,
+@software{healpix_connector_0_7_1,
   author    = {Fouilloux, Anne and {LifeWatch ERIC}},
   title     = {healpix-connector: connect existing data repositories to the HEALPix grid,
                with declared support, valid time and uncertainty},
-  version   = {0.7.0},
+  version   = {0.7.1},
   year      = {2026},
   publisher = {Zenodo},
-  doi       = {10.5281/zenodo.25802052},
-  url       = {https://doi.org/10.5281/zenodo.25802052}
+  doi       = {10.5281/zenodo.25805094},
+  url       = {https://doi.org/10.5281/zenodo.25805094}
 }
 ```
 
 | Release | DOI |
 |---|---|
 | all versions (concept DOI, resolves to the latest) | [10.5281/zenodo.22904850](https://doi.org/10.5281/zenodo.22904850) |
+| v0.7.1 | [10.5281/zenodo.25805094](https://doi.org/10.5281/zenodo.25805094) |
 | v0.7.0 | [10.5281/zenodo.25802052](https://doi.org/10.5281/zenodo.25802052) |
 | v0.6.0 | [10.5281/zenodo.25793318](https://doi.org/10.5281/zenodo.25793318) |
 | v0.5.1 | [10.5281/zenodo.25791938](https://doi.org/10.5281/zenodo.25791938) |
