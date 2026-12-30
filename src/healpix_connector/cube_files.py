@@ -156,7 +156,8 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
     starts = (np.arange(first, last + 2) - 1970).astype("datetime64[Y]").astype("datetime64[s]")
     ds = ds.assign_coords(
         taxon=("taxon", np.arange(len(ids), dtype=np.int32), names), **taxa,
-        time=("time", starts[:-1], {"standard_name": "time", "bounds": "time_bnds"}),
+        time=("time", starts[:-1], {"standard_name": "time", "bounds": "time_bnds",
+                                      "long_name": "year (the date shown is its first day)"}),
         year=("time", np.arange(first, last + 1, dtype=np.int32), {"long_name": "year of the event"}))
     ds["time_bnds"] = (("time", "bnds"), np.stack([starts[:-1], starts[1:]], axis=1))
 
@@ -192,7 +193,7 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
         a = root[group].create_array(
             k, shape=shape, chunks=(1, *shape[1:]), shards=(per_file, *shape[1:]), dtype=np.int32, fill_value=0,
             compressors=[ZstdCodec(level=3)], dimension_names=("taxon", "time", "cells"),
-            attributes={"long_name": label, "units": "1", "grid_mapping": "crs",
+            attributes={"long_name": f"{label}, in the whole year", "units": "1", "grid_mapping": "crs",
                         "coordinates": " ".join(["cell_ids", "year", *taxa])})
         values = d[col].to_numpy(dtype=np.int32)
         for i in range(0, shape[0], per_file):  # one file at a time: the whole array may not fit in memory
@@ -375,8 +376,9 @@ people looked. No row means nothing was recorded, not that the taxon is absent.
 The metadata follow CF-1.13, the DGGS Zarr convention and EOPF (`stac_discovery`).
 
 `counts/{map_depth}` holds the records per taxon, year and HEALPix cell at depth {map_depth}, to
-combine with other HEALPix data: `records` (as published), `records_certain` (the lowest
-count) and `records_possible` (the highest, given the stated uncertainties).
+combine with other HEALPix data. A step of `time` is a whole year: its date, 1 January,
+is only the first day of that year, not the day of a record. `records` is the count as published, `records_certain` the lowest
+count and `records_possible` the highest, given the stated uncertainties.
 `records_all_years` adds up the years of each taxon, for maps. The variables
 ending in `_total` add up all taxa and years, for maps.
 
