@@ -3,18 +3,18 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor
 version may change the public API.
 
-## Unreleased
+## 0.7.0 (2026-12-30)
 
 ### Added
 - `richness`: species per HEALPix cell, and the number expected in an equal sample of records (Hurlbert 1971, ES50), with tutorial 07.
 - Tutorial 06: combine a species cube with the depth of the sea (GEBCO 2024 on HEALPix).
-
 - `cube.overlaps`: lists the datasets that seem to hold the same sightings, and `cube.build(..., without_datasets=...)` leaves out a copy and counts it.
 
 ### Fixed
 - `obis.match_name` and `gbif.match_name` raise an error for an unknown name. They returned no identifier, and a search with none reads every taxon.
 
 ### Changed
+- The example cubes of European whales, dolphins and porpoises leave out a dataset that is nearly all in another one.
 - Tutorial 05 shows how to leave out what instruments recorded, with a cube that has the types of record.
 
 ## 0.6.0 (2026-12-30)
