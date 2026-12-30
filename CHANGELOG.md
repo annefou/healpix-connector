@@ -5,6 +5,9 @@ version may change the public API.
 
 ## Unreleased
 
+### Added
+- Example: a cube of whales, dolphins and porpoises in European seas (`examples/species_cube_folder.py`), compared with the survey-based density maps of Waggitt et al. 2020 (`examples/compare_with_waggitt.py`).
+
 ### Fixed
 - `cube_files`: the points of the GeoParquet file, and the STAC bounding box when none is given, had longitudes from 0 to 360, so places west of Greenwich could be drawn in the wrong place. They now run from -180 to 180.
 
