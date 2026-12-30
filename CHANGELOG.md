@@ -5,6 +5,9 @@ version may change the public API.
 
 ## Unreleased
 
+### Added
+- Tutorial 06: combine a species cube with the depth of the sea (GEBCO 2024 on HEALPix).
+
 ### Changed
 - Tutorial 05 shows how to leave out what instruments recorded, with a cube that has the types of record.
 

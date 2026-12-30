@@ -29,6 +29,7 @@ project:
         - file: notebooks/03_changing_scale.ipynb
         - file: notebooks/04_reporting_grids.ipynb
         - file: notebooks/05_species_cubes.ipynb
+        - file: notebooks/06_sea_depth.ipynb
     - title: API reference
       children:
         - file: docs/api/api.md

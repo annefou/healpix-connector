@@ -10,6 +10,7 @@ needs nothing but a network connection: no account, no API key, no credentials.
 | 03 | `03_changing_scale.py` | exact roll-up by the parent relation, and the two ways to get it wrong |
 | 04 | `04_reporting_grids.py` | one store served onto the EEA grid, UTM and ICES rectangles |
 | 05 | `05_species_cubes.py` | use a species cube that is already online: maps, EEA grid, what a count is worth |
+| 06 | `06_sea_depth.py` | combine a species cube with another HEALPix dataset, the depth of the sea |
 
 ```bash
 pixi run -e notebooks jupyter lab notebooks/01_getting_started.ipynb
