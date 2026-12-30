@@ -9,12 +9,14 @@ needs nothing but a network connection: no account, no API key, no credentials.
 | 02 | `02_equal_area.py` | equal area on real data: what it changes, and what it does not |
 | 03 | `03_changing_scale.py` | exact roll-up by the parent relation, and the two ways to get it wrong |
 | 04 | `04_reporting_grids.py` | one store served onto the EEA grid, UTM and ICES rectangles |
+| 05 | `05_species_cubes.py` | use a species cube that is already online: maps, EEA grid, what a count is worth |
 
 ```bash
 pixi run -e notebooks jupyter lab notebooks/01_getting_started.ipynb
 ```
 
-Read them in order: 02 and 03 establish the two properties 04 relies on.
+Read 01 to 04 in order: 02 and 03 establish the two properties 04 relies on. 05 stands
+alone, and is the one to send to somebody who only wants to use the data.
 
 ## Figures
 

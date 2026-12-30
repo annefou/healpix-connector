@@ -27,8 +27,10 @@ dependencies = [
 [project.optional-dependencies]
 # Occurrence connectors (GBIF, OBIS, Darwin Core archives).
 biodiversity = ["requests>=2.31", "pandas>=2.1"]
-# Species cubes: other grids (rasterio), and files as Zarr v3.
-cube = ["requests>=2.31", "pandas>=2.1", "rasterio>=1.3", "xarray>=2025.1.2", "zarr>=3"]
+# Species cubes: other grids (rasterio), and files as Zarr v3, also at a web address
+# (fsspec and aiohttp, which zarr does not install by itself).
+cube = ["requests>=2.31", "pandas>=2.1", "rasterio>=1.3", "xarray>=2025.1.2", "zarr>=3",
+        "fsspec>=2024.2", "aiohttp>=3.9"]
 # Species cubes also as GeoParquet, for QGIS, GeoPandas or DuckDB.
 geoparquet = ["pyarrow>=15"]
 # Environmental-source converters (GeoTIFF climatologies such as CHELSA, WorldClim).

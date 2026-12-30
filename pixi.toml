@@ -39,6 +39,8 @@ netcdf4 = ">=1.6"   # only to read/write the test case's predictor files
 cdsapi = ">=0.7"    # ERA5 monthly means from the Copernicus climate data store
 xarray = ">=2025.1.2"
 zarr = ">=3"
+fsspec = ">=2024.2"  # stores at a web address
+aiohttp = ">=3.9"
 
 [feature.biodiversity.dependencies]
 requests = ">=2.31"
