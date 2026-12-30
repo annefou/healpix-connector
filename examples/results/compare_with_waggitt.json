@@ -1,0 +1,225 @@
+{
+ "cube": {
+  "producer": "healpix-connector 0.5.0",
+  "repository": "OBIS",
+  "taxonomy": "WoRMS",
+  "taxonomy_key": null,
+  "depth": 29,
+  "ellipsoid": "WGS84",
+  "indexing_scheme": "nested",
+  "time": "year of eventDate, else the record's year",
+  "max_uncertainty_m": 50000.0,
+  "records_read": 829780,
+  "records_kept": 810640,
+  "year_only_dates": 29,
+  "left_out": {
+   "uncertainty above the limit": 17853,
+   "no date": 663,
+   "date spans several years": 618,
+   "date not understood": 6
+  }
+ },
+ "retrieved_at": "2026-12-30T09:46:12+00:00",
+ "years": [
+  1980,
+  2018
+ ],
+ "blocks": 1002,
+ "blocks_with_enough_records": 609,
+ "min_records": 20,
+ "block_km": 50,
+ "species": [
+  {
+   "species": "Phocoena phocoena",
+   "records": 120930,
+   "raw": 0.81,
+   "raw_95": [
+    0.69,
+    0.84
+   ],
+   "share": 0.84,
+   "share_95": [
+    0.63,
+    0.91
+   ],
+   "rank_of_own_map": 1,
+   "best_map": "Phocoena phocoena"
+  },
+  {
+   "species": "Delphinus delphis",
+   "records": 19840,
+   "raw": 0.42,
+   "raw_95": [
+    0.07,
+    0.63
+   ],
+   "share": 0.81,
+   "share_95": [
+    0.57,
+    0.86
+   ],
+   "rank_of_own_map": 1,
+   "best_map": "Delphinus delphis"
+  },
+  {
+   "species": "Tursiops truncatus",
+   "records": 40050,
+   "raw": -0.01,
+   "raw_95": [
+    -0.28,
+    0.23
+   ],
+   "share": 0.28,
+   "share_95": [
+    -0.03,
+    0.5
+   ],
+   "rank_of_own_map": 3,
+   "best_map": "Delphinus delphis"
+  },
+  {
+   "species": "Balaenoptera acutorostrata",
+   "records": 16841,
+   "raw": 0.37,
+   "raw_95": [
+    0.2,
+    0.53
+   ],
+   "share": 0.54,
+   "share_95": [
+    0.37,
+    0.61
+   ],
+   "rank_of_own_map": 2,
+   "best_map": "Lagenorhynchus albirostris"
+  },
+  {
+   "species": "Balaenoptera physalus",
+   "records": 3536,
+   "raw": 0.39,
+   "raw_95": [
+    0.07,
+    0.62
+   ],
+   "share": 0.5,
+   "share_95": [
+    0.13,
+    0.78
+   ],
+   "rank_of_own_map": 2,
+   "best_map": "Stenella coeruleoalba"
+  },
+  {
+   "species": "Physeter macrocephalus",
+   "records": 781,
+   "raw": 0.19,
+   "raw_95": [
+    0.1,
+    0.23
+   ],
+   "share": 0.26,
+   "share_95": [
+    0.06,
+    0.37
+   ],
+   "rank_of_own_map": 2,
+   "best_map": "Globicephala melas"
+  },
+  {
+   "species": "Stenella coeruleoalba",
+   "records": 1002,
+   "raw": 0.39,
+   "raw_95": [
+    0.15,
+    0.51
+   ],
+   "share": 0.54,
+   "share_95": [
+    0.22,
+    0.67
+   ],
+   "rank_of_own_map": 1,
+   "best_map": "Stenella coeruleoalba"
+  },
+  {
+   "species": "Grampus griseus",
+   "records": 3847,
+   "raw": 0.16,
+   "raw_95": [
+    -0.05,
+    0.34
+   ],
+   "share": 0.42,
+   "share_95": [
+    0.23,
+    0.54
+   ],
+   "rank_of_own_map": 1,
+   "best_map": "Grampus griseus"
+  },
+  {
+   "species": "Globicephala melas",
+   "records": 3023,
+   "raw": 0.11,
+   "raw_95": [
+    -0.05,
+    0.25
+   ],
+   "share": 0.47,
+   "share_95": [
+    0.26,
+    0.58
+   ],
+   "rank_of_own_map": 1,
+   "best_map": "Globicephala melas"
+  },
+  {
+   "species": "Orcinus orca",
+   "records": 3421,
+   "raw": 0.31,
+   "raw_95": [
+    0.05,
+    0.48
+   ],
+   "share": 0.53,
+   "share_95": [
+    0.31,
+    0.65
+   ],
+   "rank_of_own_map": 3,
+   "best_map": "Balaenoptera acutorostrata"
+  },
+  {
+   "species": "Lagenorhynchus albirostris",
+   "records": 6590,
+   "raw": 0.59,
+   "raw_95": [
+    0.33,
+    0.72
+   ],
+   "share": 0.64,
+   "share_95": [
+    0.36,
+    0.73
+   ],
+   "rank_of_own_map": 1,
+   "best_map": "Lagenorhynchus albirostris"
+  },
+  {
+   "species": "Leucopleurus acutus",
+   "records": 1686,
+   "raw": 0.29,
+   "raw_95": [
+    0.15,
+    0.42
+   ],
+   "share": 0.55,
+   "share_95": [
+    0.29,
+    0.7
+   ],
+   "rank_of_own_map": 1,
+   "best_map": "Leucopleurus acutus"
+  }
+ ]
+}
