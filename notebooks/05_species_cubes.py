@@ -55,7 +55,7 @@ sys.path.insert(0, ".")
 from tutorial_plots import PLATE, basemap, draw_cells, wrap180
 
 CUBE = ("https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/"
-        "cubes/european-seas-cetaceans-since-1980/2026-12-30-2")
+        "cubes/european-seas-cetaceans-since-1980/2026-12-30-4")
 BLUES = LinearSegmentedColormap.from_list(
     "blues", ["#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"])
 
@@ -189,8 +189,37 @@ print(f"{len(sources)} datasets; the six largest hold {share:.0%} of the records
 # Belgium on both maps, and the jump in the chart of section 2.
 #
 # So before comparing two places or two years, check who was recording, and how.
-# The cube does not keep the source of each record; to leave a source out, build
-# your own cube from the records you want (tutorial 01 shows how to read them).
+# The cube keeps the **type** of each record, so what instruments recorded can be
+# left out:
+
+# %%
+print(cube.record_types())
+people = cube.select(without="MachineObservation")
+
+
+def by_year(c):
+    t = c.table[c.table["taxon_id"].map(c.taxa) == SPECIES]
+    return t.groupby("year")["n"].sum().reindex(years, fill_value=0).to_numpy()
+
+
+rest = by_year(people)
+fig, ax = plt.subplots(figsize=(8, 3.2))
+ax.bar(years, rest, color="#2370cd", width=0.8, label="everything else, mostly people")
+ax.bar(years, by_year(cube) - rest, bottom=rest, color="#c4c4c0", width=0.8, label="instruments")
+ax.set_title(f"{SPECIES}: records per year", loc="left")
+ax.legend(frameon=False, loc="upper left")
+ax.spines[["top", "right"]].set_visible(False)
+ax.yaxis.set_major_formatter("{x:,.0f}")
+ax.grid(axis="y", color="0.9")
+ax.set_axisbelow(True)
+plt.show()
+
+# %% [markdown]
+# The jump is gone. What is left still is not a trend: people do not look equally
+# hard every year either. Leaving instruments out is a choice, not a correction,
+# because their records are good data. It depends on your question. The type does
+# not say which dataset a record came from; for that, read the records themselves
+# (tutorial 01).
 #
 # A simple protection is to compare a species with **similar species recorded in
 # the same way**: its share of all whale and dolphin records, rather than its own
@@ -225,7 +254,7 @@ for reason, count in cube.left_out.items():
     print(f"{count:>8,}  {reason}")
 
 # %% [markdown]
-# The [description beside the cube](https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-2/README.md)
+# The [description beside the cube](https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans/cubes/european-seas-cetaceans-since-1980/2026-12-30-4/README.md)
 # also names the datasets that were left out because of their licence. One of
 # them covers the Azores, so the sea there looks emptier than it is.
 #

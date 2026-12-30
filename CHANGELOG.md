@@ -3,6 +3,11 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor
 version may change the public API.
 
+## Unreleased
+
+### Changed
+- Tutorial 05 shows how to leave out what instruments recorded, with a cube that has the types of record.
+
 ## 0.6.0 (2026-12-30)
 
 ### Added
