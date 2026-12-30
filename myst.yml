@@ -30,6 +30,7 @@ project:
         - file: notebooks/04_reporting_grids.ipynb
         - file: notebooks/05_species_cubes.ipynb
         - file: notebooks/06_sea_depth.ipynb
+        - file: notebooks/07_species_richness.ipynb
     - title: API reference
       children:
         - file: docs/api/api.md
@@ -56,6 +57,7 @@ project:
             - file: docs/api/sample.md
             - file: docs/api/cube.md
             - file: docs/api/cube_files.md
+            - file: docs/api/richness.md
             - file: docs/api/binning.md
             - file: docs/api/resampling.md
         - title: Areas and reporting

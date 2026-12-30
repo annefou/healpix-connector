@@ -78,6 +78,9 @@ Climate DT also needs a DestinE account and the `climatedt` pixi environment.
   licence, STAC item and RO-Crate. Each count keeps its type of record, so that what instruments
   recorded can be left out: `cube.select(without="MachineObservation")`. Counts are records, not
   abundance. Tested with 2.4 million records.
+- **Species richness.** The number of species per equal-area cell, and the number expected for the
+  same number of records everywhere (Hurlbert's ES50), so that a map does not only show where
+  people looked.
 - **Protected areas and indicators.** Read site boundaries (Natura 2000, EUNIS or any GeoJSON),
   tag the records inside them, and compute the share of one area that lies in another, with
   bounds for the cells on the boundary, or what changed between two dates.
@@ -159,7 +162,9 @@ network connection. Start with
 [`01_getting_started`](notebooks/01_getting_started.ipynb): depth and equal area, regions,
 connectors, and what a result obliges you to cite. To use a species cube that is already
 online, go straight to [`05_species_cubes`](notebooks/05_species_cubes.ipynb);
-[`06_sea_depth`](notebooks/06_sea_depth.ipynb) then combines it with the depth of the sea.
+[`06_sea_depth`](notebooks/06_sea_depth.ipynb) then combines it with the depth of the sea,
+and [`07_species_richness`](notebooks/07_species_richness.ipynb) maps the number of species, with and
+without the effect of how many people looked.
 
 ```bash
 pixi run -e notebooks jupyter lab notebooks/01_getting_started.ipynb
