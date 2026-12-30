@@ -126,8 +126,8 @@ is kept.
 
 ## Examples
 
-`examples/` holds nineteen worked demonstrations, each writing its result to
-`examples/results/*.json` so the numbers are re-runnable rather than quoted. Sixteen need
+`examples/` holds worked demonstrations. Most write their result to
+`examples/results/*.json`, so the numbers are re-runnable rather than quoted, and most need
 nothing but a network connection:
 
 ```bash
@@ -143,6 +143,7 @@ pixi run -e test python examples/obis_region_records.py
 | `ices_rectangles`, `ices_fishing_intensity` | fisheries reporting units, and area bias in a published product |
 | `site_habitat_composition` | a protected site's habitat classes, with exact roll-up |
 | `coastal_connectivity` | open water, passages and basins across the land-sea interface |
+| `species_cube_folder`, `compare_with_waggitt` | a species cube ready to share, and its check against survey-based maps |
 | `verify_chelsa_scaling` | checking a published dataset's undeclared scaling |
 
 ### Results worth singling out
@@ -155,6 +156,14 @@ one decade against another. Its *Contradicted* verdict survives all of them; mis
 moves between 94.3 % and 96.7 %, against a 47.8-68.6 % reference range, and every effect measured
 is the size of the 0.57 percentage point gap between our baseline and the published number. See
 `examples/results/test1_verdict.json`, `test3_verdict.json` and `test4_verdict.json`.
+
+**Record counts against surveys.** OBIS records of 12 whale and dolphin species were compared with
+the density maps that [Waggitt et al. (2020)](https://doi.org/10.1111/1365-2664.13525) made from
+standardised surveys, in 50 km blocks of the North-East Atlantic. A species' share of the records
+follows its share of the modelled density (rank correlation 0.84 for harbour porpoise, 0.81 for
+common dolphin, 0.26 to 0.64 for the others), and does so better than its raw count for all 12.
+Some surveys may be in both. The method was committed before the results:
+`examples/results/compare_with_waggitt.json`.
 
 **An undeclared scaling in CHELSA.** `bio4` is 100x the standard deviation, which neither its file
 specification nor the GeoTIFF's own GDAL tags say, and `bio15` is a percentage documented as

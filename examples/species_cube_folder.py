@@ -1,10 +1,11 @@
-"""Write a Celtic Sea species cube as a folder ready to share.
+"""Write an example species cube as a folder ready to share.
 
-    pixi run -e test python examples/celtic_sea_cube_folder.py CUBE VERSION [WEB_ADDRESS]
+    pixi run -e test python examples/species_cube_folder.py CUBE VERSION [WEB_ADDRESS]
 
-CUBE is ``celtic-sea-cetaceans`` (seconds) or ``celtic-sea-all-species`` (2.4 million
-records: reading them takes about 20 minutes, so they are kept in ``data/records/``
-and used again if present). Reads OBIS, leaves out the datasets whose licence cannot
+CUBE is ``celtic-sea-cetaceans`` (seconds), ``european-seas-cetaceans`` (0.9 million
+records, about 5 minutes to read) or ``celtic-sea-all-species`` (2.4 million, about
+20 minutes). The records of the last two are kept in ``data/records/`` and used again
+if present. Reads OBIS, leaves out the datasets whose licence cannot
 be used, builds the cube and writes ``data/cubes/CUBE/VERSION/`` (not committed).
 Nothing is uploaded; WEB_ADDRESS is where the folder will be served, for the STAC
 item. Needs the network, and committed code: the crate names the commit.
@@ -25,16 +26,22 @@ from healpix_connector.connectors import obis
 from healpix_connector.region import Region
 
 ROOT = Path(__file__).resolve().parents[1]
-BBOX = (-11.0, 48.0, -5.0, 52.0)
+CELTIC_SEA = (-11.0, 48.0, -5.0, 52.0)
+EUROPEAN_SEAS = (-30.0, 25.0, 45.0, 75.0)  # a plain box: also part of North-West Africa and of the Red Sea
 WHERE = "published by OBIS in the box 11 to 5 degrees west, 48 to 52 degrees north, counted per taxon, year and HEALPix cell."
+EUROPE = WHERE.replace("11 to 5 degrees west, 48 to 52", "30 degrees west to 45 degrees east, 25 to 75")
 CUBES = {
     "celtic-sea-cetaceans": {
-        "aphia_id": 2688, "max_uncertainty_m": None,  # WoRMS AphiaID of Cetacea
+        "bbox": CELTIC_SEA, "aphia_id": 2688, "max_uncertainty_m": None,  # WoRMS AphiaID of Cetacea
         "title": "Whales, dolphins and porpoises in the Celtic Sea: records per species, year and cell",
         "description": f"Occurrence records of Cetacea {WHERE}"},
+    "european-seas-cetaceans": {
+        "bbox": EUROPEAN_SEAS, "aphia_id": 2688, "max_uncertainty_m": 50_000.0,
+        "title": "Whales, dolphins and porpoises in European seas: records per species, year and cell",
+        "description": f"Occurrence records of Cetacea {EUROPE} Records with a stated uncertainty above 50 km are left out."},
     "celtic-sea-all-species": {
         # A few records are uncertain by up to 2,932 km: they could be in any cell
-        "aphia_id": None, "max_uncertainty_m": 10_000.0,
+        "bbox": CELTIC_SEA, "aphia_id": None, "max_uncertainty_m": 10_000.0,
         "title": "All species in the Celtic Sea: records per species, year and cell",
         "description": f"Occurrence records of all taxa {WHERE} Records with a stated uncertainty above 10 km are left out."},
 }
@@ -51,14 +58,14 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def read(name: str, aphia_id: int | None):
+def read(name: str, bbox, aphia_id: int | None):
     """The records, their provenance and when reading them started."""
     kept = ROOT / "data" / "records" / f"{name}.pkl"
-    if aphia_id is None and kept.exists():
+    if kept.exists():
         return pickle.loads(kept.read_bytes())  # written by this script
     started = now()
-    found = obis.search(Region.from_bbox(*BBOX), aphia_id=aphia_id, max_records=3_500_000)
-    if aphia_id is None:
+    found = obis.search(Region.from_bbox(*bbox), aphia_id=aphia_id, max_records=3_500_000)
+    if len(found.records) > 100_000:
         kept.parent.mkdir(parents=True, exist_ok=True)
         kept.write_bytes(pickle.dumps((found.records, found.provenance, started), protocol=5))
     return found.records, found.provenance, started
@@ -67,7 +74,7 @@ def read(name: str, aphia_id: int | None):
 def main(name: str, version: str, base_url: str | None = None) -> None:
     software, about = software_version(), CUBES[name]
     limit = about["max_uncertainty_m"]
-    records, provenance, started = read(name, about["aphia_id"])
+    records, provenance, started = read(name, about["bbox"], about["aphia_id"])
     with ThreadPoolExecutor(4) as pool:
         datasets = {d["dataset_id"]: d for d in pool.map(obis.dataset_metadata, {r["dataset_id"] for r in records})}
     refused = sorted((d for d in datasets.values() if not cube_files.licence_id(d["license"])), key=lambda d: d["title"])
@@ -89,11 +96,11 @@ def main(name: str, version: str, base_url: str | None = None) -> None:
     folder = cube_files.write(
         c, ROOT / "data" / "cubes" / name / version, name=name, version=version,
         title=about["title"], description=description,
-        recipe={"connector": "obis", "aphia_id": about["aphia_id"], "bbox": BBOX, "depth": c.depth,
-                "max_uncertainty_m": limit, "script": "examples/celtic_sea_cube_folder.py",
+        recipe={"connector": "obis", "aphia_id": about["aphia_id"], "bbox": about["bbox"], "depth": c.depth,
+                "max_uncertainty_m": limit, "script": "examples/species_cube_folder.py",
                 "datasets_left_out": [{"dataset_id": d["dataset_id"], "title": d["title"], "license": d["license"]}
                                       for d in refused]},
-        datasets=used, bbox=BBOX, geoparquet=True, started=started, ended=now(), software_version=software,
+        datasets=used, bbox=about["bbox"], geoparquet=True, started=started, ended=now(), software_version=software,
         base_url=base_url, publisher={"name": "LifeWatch ERIC", "url": "https://ror.org/04c04g438"},
         creator={"name": "Anne Fouilloux", "orcid": "https://orcid.org/0000-0002-1784-2920"})
     print(folder, f"{c.n_records:,} records, {len(used)} datasets, left out: {c.left_out}")
