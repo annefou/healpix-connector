@@ -210,3 +210,41 @@ def test_a_selection_must_name_types_that_are_there():
         c.select()
     with pytest.raises(ValueError, match="either"):
         c.select(only="HumanObservation", without="HumanObservation")
+
+
+def sighting(dataset, date="2019-05-01", lon=-8.0, taxon=1):
+    return rec(lon=lon, date=date, taxon=taxon, dataset_id=dataset)
+
+
+def test_overlaps_finds_a_copy_inside_a_larger_dataset():
+    big = [sighting("big", f"2019-05-{d:02d}") for d in range(1, 11)]
+    copy = [sighting("copy", f"2019-05-{d:02d}T08:30:00Z", lon=-8.001) for d in range(1, 5)]
+    pairs = cube.overlaps([*big, *copy, sighting("copy", "2018-01-01"), sighting("other", "2019-05-01", taxon=2)])
+    assert pairs.to_dict("records") == [
+        {"dataset_id": "copy", "records": 5, "other_id": "big", "other_records": 10, "shared": 4, "share": 0.8}]
+
+
+@pytest.mark.parametrize("date", ["2019-05-01", "2019-05-01T08:30:00+02:00", "2019-05-01 08:30:00",
+                                  "2019-05-01T08:00:00/2019-05-01T09:00:00", "2019-05-01T08:00/09:00"])
+def test_overlaps_reads_a_day_however_it_is_written(date):
+    assert cube.overlaps([sighting("a", date), sighting("b")])["shared"].tolist() == [1]
+
+
+def test_overlaps_counts_repeats_only_as_often_as_both_have_them():
+    pairs = cube.overlaps([sighting("a")] * 3 + [sighting("b")] * 2 + [sighting("b", "2001-01-01")] * 5)
+    assert (pairs["dataset_id"][0], pairs["shared"][0], pairs["records"][0]) == ("a", 2, 3)
+
+
+@pytest.mark.parametrize("date", ["2019", "2019-05", "2019-05-01/2019-05-03", None])
+def test_overlaps_needs_a_full_date(date):
+    assert len(cube.overlaps([sighting("a", date), sighting("b", date)])) == 0
+    assert len(cube.overlaps([])) == 0
+
+
+def test_a_dataset_can_be_left_out_and_is_counted():
+    records = [sighting("a"), sighting("b"), sighting("b")]
+    c = cube.build(records, without_datasets="b")
+    assert c.n_records == 1 and c.left_out == {"dataset left out: b": 2}
+    assert c.provenance["cube"]["without_datasets"] == ["b"]
+    with pytest.raises(ValueError, match="no records of dataset"):
+        cube.build(records, without_datasets=["c"])

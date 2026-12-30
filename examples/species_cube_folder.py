@@ -31,17 +31,19 @@ CELTIC_SEA = (-11.0, 48.0, -5.0, 52.0)
 EUROPEAN_SEAS = (-30.0, 25.0, 45.0, 75.0)  # a plain box: also part of North-West Africa and of the Red Sea
 WHERE = "published by OBIS in the box 11 to 5 degrees west, 48 to 52 degrees north, counted per taxon, year and HEALPix cell."
 EUROPE = WHERE.replace("11 to 5 degrees west, 48 to 52", "30 degrees west to 45 degrees east, 25 to 75")
+# JNCC's share of European Seabirds At Sea: nearly all of it is also in the ESAS dataset
+JNCC_IN_ESAS = "8426d16e-cb66-4b6e-8d3c-d8e8b977fc79"
 CUBES = {
     "celtic-sea-cetaceans": {
         "bbox": CELTIC_SEA, "aphia_id": 2688, "max_uncertainty_m": None,  # WoRMS AphiaID of Cetacea
         "title": "Whales, dolphins and porpoises in the Celtic Sea: records per species, year and cell",
         "description": f"Occurrence records of Cetacea {WHERE}"},
     "european-seas-cetaceans": {
-        "bbox": EUROPEAN_SEAS, "aphia_id": 2688, "max_uncertainty_m": 50_000.0,
+        "bbox": EUROPEAN_SEAS, "aphia_id": 2688, "max_uncertainty_m": 50_000.0, "copies": [JNCC_IN_ESAS],
         "title": "Whales, dolphins and porpoises in European seas: records per species, year and cell",
         "description": f"Occurrence records of Cetacea {EUROPE} Records with a stated uncertainty above 50 km are left out."},
     "european-seas-cetaceans-since-1980": {
-        "bbox": EUROPEAN_SEAS, "aphia_id": 2688, "max_uncertainty_m": 50_000.0,
+        "bbox": EUROPEAN_SEAS, "aphia_id": 2688, "max_uncertainty_m": 50_000.0, "copies": [JNCC_IN_ESAS],
         "since": 1980, "records": "european-seas-cetaceans",
         "title": "Whales, dolphins and porpoises in European seas since 1980: records per species, year and cell",
         "description": f"Occurrence records of Cetacea {EUROPE} Records with a stated uncertainty above 50 km are left out."},
@@ -98,10 +100,19 @@ def main(name: str, version: str, base_url: str | None = None) -> None:
         records = [r for r in records if (cube._year(r)[0] or since) >= since]
         description += f" {n - len(records):,} records from before {since} are left out."
 
-    c = cube.build(records, provenance=provenance, max_uncertainty_m=limit)
+    copies = [d for d in about.get("copies", []) if d in datasets and d not in ids]
+    pairs = cube.overlaps(records)
+    pairs["title"], pairs["other_title"] = (pairs[k].map(lambda d: datasets[d]["title"]) for k in ("dataset_id", "other_id"))
+    print(pairs.head(15)[["shared", "records", "share", "title", "other_title"]].to_string())
+    if copies:
+        n = sum(r["dataset_id"] in copies for r in records)
+        description += (f" {n:,} records are left out because another dataset here has nearly all of the same "
+                        f"sightings: {'; '.join(datasets[d]['title'] for d in copies)}.")
+
+    c = cube.build(records, provenance=provenance, max_uncertainty_m=limit, without_datasets=copies)
     # only the datasets whose records are in the cube, not those left out entirely
-    counts = Counter(r["dataset_id"] for r in records
-                     if cube._year(r)[1] is None and not (limit and cube._uncertainty(r) > limit))
+    counts = Counter(r["dataset_id"] for r in records if r["dataset_id"] not in copies
+                     and cube._year(r)[1] is None and not (limit and cube._uncertainty(r) > limit))
     if sum(counts.values()) != c.n_records:
         raise SystemExit("the records counted per dataset are not those in the cube")
     used = sorted(({**datasets[k], "records": n} for k, n in counts.items()), key=lambda d: -d["records"])
@@ -111,7 +122,11 @@ def main(name: str, version: str, base_url: str | None = None) -> None:
         recipe={"connector": "obis", "aphia_id": about["aphia_id"], "bbox": about["bbox"], "depth": c.depth,
                 "max_uncertainty_m": limit, "since": since, "script": "examples/species_cube_folder.py",
                 "datasets_left_out": [{"dataset_id": d["dataset_id"], "title": d["title"], "license": d["license"]}
-                                      for d in refused]},
+                                      for d in refused],
+                "copies_left_out": [{"dataset_id": d, "title": datasets[d]["title"]} for d in copies],
+                "datasets_that_overlap": pairs[(pairs["shared"] >= 100) & (pairs["share"] >= 0.1)
+                                               & ~pairs["dataset_id"].isin(copies) & ~pairs["other_id"].isin(copies)]
+                .round({"share": 2}).to_dict("records")},
         datasets=used, bbox=about["bbox"], geoparquet=True, started=started, ended=now(), software_version=software,
         base_url=base_url, publisher={"name": "LifeWatch ERIC", "url": "https://ror.org/04c04g438"},
         creator={"name": "Anne Fouilloux", "orcid": "https://orcid.org/0000-0002-1784-2920"})

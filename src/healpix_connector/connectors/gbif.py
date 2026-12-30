@@ -76,7 +76,8 @@ def match_name(name: str, *, checklist_key: str = COL_XR, session=None) -> dict:
 
     Returns the key, the matched name, its rank and GBIF's match type. Callers
     should treat anything other than an EXACT match as needing review, as GBIF
-    Alert does, rather than guess.
+    Alert does, rather than guess. A name without any match is an error: without a
+    key, :func:`search` would read every taxon.
     """
     import requests
 
@@ -84,6 +85,8 @@ def match_name(name: str, *, checklist_key: str = COL_XR, session=None) -> dict:
     d = _get(session, "https://api.gbif.org/v2/species/match",
              {"checklistKey": checklist_key, "scientificName": name})
     usage = d.get("usage") or {}
+    if usage.get("key") is None:
+        raise ValueError(f"GBIF does not know the name {name!r} in checklist {checklist_key}")
     return {"query": name, "checklist_key": checklist_key, "taxon_key": usage.get("key"),
             "name": usage.get("name"), "rank": usage.get("rank"),
             "match_type": (d.get("diagnostics") or {}).get("matchType")}
