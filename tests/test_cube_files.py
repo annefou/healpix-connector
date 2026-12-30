@@ -140,6 +140,9 @@ def test_the_metadata_follow_cf_dggs_and_eopf(tmp_path):
     assert ds["taxon_name"].attrs["standard_name"] == "biological_taxon_name"
     assert list(ds["taxon_lsid"].values) == [f"urn:lsid:marinespecies.org:taxname:{k}" for k in (1, 2)]
     assert list(ds["year"].values) == [2019, 2020, 2021]
+    # viewers show only the first day of a step, so the labels must say that it is a year
+    assert "year" in ds["time"].attrs["long_name"] and "whole year" in ds["records"].attrs["long_name"]
+    assert "whole year" in (folder / "README.md").read_text()
     assert [str(t)[:10] for t in ds["time_bnds"].values[0]] == ["2019-01-01", "2020-01-01"]
 
 
