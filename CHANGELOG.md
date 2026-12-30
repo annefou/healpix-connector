@@ -7,6 +7,7 @@ version may change the public API.
 
 ### Added
 - `Cube.in_site`: records per taxon and year inside one site, such as a Natura 2000 site, with the lowest and highest count that the stated uncertainties allow.
+- Example `natura2000_site_counts.py`: GBIF records in a small Natura 2000 site, and in the EEA squares that it touches.
 
 ## 0.7.0 (2026-12-30)
 

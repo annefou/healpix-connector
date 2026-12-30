@@ -284,7 +284,8 @@ class Cube:
         - ``n_unknown``: the records of ``n`` that state no uncertainty.
 
         ``n_certain <= n <= n_possible``, up to the cells on the boundary, which get
-        smaller with ``site.depth``. A small site inside large circles has a wide
+        smaller with ``site.depth``: choose cells well below the uncertainties that
+        matter (at depth 20 they are about 6 m wide). A small site inside large circles has a wide
         range, and that is the answer: the records cannot say.
 
         Records are counted only if they are in the cube. Read a wider area than the

@@ -1,0 +1,58 @@
+{
+ "site": {
+  "id": "DE8221341",
+  "name": "Bodensee Hinterland bei Überlingen",
+  "area_km2": 3.344,
+  "depth": 20,
+  "boundary": "https://dataspace.bmdproject.eu/sites/DE8221341/geojson"
+ },
+ "records_read": 40270,
+ "retrieved": "2026-12-30",
+ "years": [
+  1980,
+  2026
+ ],
+ "in_the_site": {
+  "n": 1351,
+  "n_certain": 157,
+  "n_possible": 2631,
+  "n_unknown": 987
+ },
+ "taxa": {
+  "published_inside": 392,
+  "certainly_inside": 92,
+  "possibly_inside": 638
+ },
+ "protected_species": {
+  "Castor fiber": {
+   "n": 0,
+   "n_certain": 0,
+   "n_possible": 2,
+   "n_unknown": 0
+  },
+  "Lacerta agilis": {
+   "n": 2,
+   "n_certain": 0,
+   "n_possible": 4,
+   "n_unknown": 2
+  },
+  "Liparis loeselii": {
+   "n": 0,
+   "n_certain": 0,
+   "n_possible": 1,
+   "n_unknown": 0
+  }
+ },
+ "eea_1km": {
+  "squares": 37,
+  "area_km2": 37.0,
+  "site_share_of_area": 0.0904,
+  "records": 3637
+ },
+ "eea_10km": {
+  "squares": 3,
+  "area_km2": 300.0,
+  "site_share_of_area": 0.0111,
+  "records": 29576
+ }
+}
