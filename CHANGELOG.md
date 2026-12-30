@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor
 version may change the public API.
 
-## Unreleased
+## 0.6.0 (2026-12-30)
 
 ### Added
 - Tutorial 05: use a species cube at a web address, without downloading it.
