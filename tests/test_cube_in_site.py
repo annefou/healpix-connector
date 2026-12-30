@@ -76,3 +76,30 @@ def test_without_the_range_and_without_records():
 def test_a_site_finer_than_the_cube_is_refused():
     with pytest.raises(ValueError, match="finer than the stored"):
         cube.build([rec()], depth=12).in_site(SITE)
+
+
+def test_a_circle_much_larger_than_the_site_is_not_drawn():
+    # 300 km around, at cells of about 200 m: 7 million cells if it were drawn
+    assert row(rec(unc=300_000)) == [[1, 0, 1, 0]]
+    assert row(rec(lon=11.0, unc=300_000)) == [[0, 0, 1, 0]]
+    assert row(rec(lon=11.0, unc=100_000)) == []  # 138 km away
+
+
+def test_a_circle_touches_the_site_when_it_reaches_its_side():
+    # the east side is at 9.15: 0.01 degrees of longitude is 750 m here
+    assert row(rec(lon=9.16, unc=1000)) == [[0, 0, 1, 0]]
+    assert row(rec(lon=9.16, unc=450)) == []
+
+
+def test_distance_to_cells_is_the_geodesic_distance():
+    pyproj = pytest.importorskip("pyproj")
+    from healpix_geo import nested
+
+    from healpix_connector.cells import distance_to_cells_m
+
+    cells = SITE.cell_ids[:200]
+    x, y = nested.healpix_to_lonlat(cells, np.uint8(SITE.depth), ellipsoid="WGS84")
+    geod = pyproj.Geod(ellps="WGS84")
+    lon, lat = np.array([9.0, 9.4, 10.0, 9.0]), np.array([47.6, 47.7, 48.3, 47.6])
+    truth = [geod.inv(np.full(len(x), a), np.full(len(x), b), x, y)[2].min() for a, b in zip(lon, lat)]
+    assert np.allclose(distance_to_cells_m(lon, lat, cells, SITE.depth), truth, atol=1.0)

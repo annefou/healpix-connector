@@ -49,7 +49,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 from healpix_connector import __version__
-from healpix_connector.cells import assign_cells, disc_cells
+from healpix_connector.cells import assign_cells, disc_cells, distance_to_cells_m
 from healpix_connector.conventions import (
     ELLIPSOID,
     INVERSE_FLATTENING,
@@ -302,18 +302,22 @@ class Cube:
         unknown = ~np.isfinite(r)
         certain, possible = np.zeros(len(t), dtype=bool), inside.copy()
         if uncertainty and len(t):
-            self._check_footprints(cell_area_m2(site.depth))
+            area = cell_area_m2(site.depth)
             lon, lat = self._positions()
+            # a circle larger than the site cannot be inside it, so it is never drawn
+            fits = inside & ~unknown & (np.pi * np.nan_to_num(r) ** 2 <= site.interior.size * area)
             stored, drawn = t["cell"].to_numpy(), {}
-            for i in np.flatnonzero(~unknown):
+            for i in np.flatnonzero(fits):
                 key = (stored[i], r[i])
                 if key not in drawn:
-                    cells = disc_cells(lon[i], lat[i], r[i], site.depth)
-                    drawn[key] = (bool(np.isin(cells, site.interior).all()),
-                                  bool(np.isin(cells, site.cell_ids, assume_unique=True).any()))
-                certain[i], touches = drawn[key]
-                certain[i] &= inside[i]
-                possible[i] |= touches
+                    drawn[key] = bool(np.isin(disc_cells(lon[i], lat[i], r[i], site.depth), site.interior).all())
+                certain[i] = drawn[key]
+            # from outside, a circle touches the site if it reaches a cell of its edge
+            edge = np.setdiff1d(site.cell_ids, site.interior)
+            away = np.flatnonzero(~inside & ~unknown)
+            if edge.size and away.size:
+                gap = distance_to_cells_m(lon[away], lat[away], edge, site.depth)
+                possible[away] = gap <= r[away] + np.sqrt(area)  # a cell's corner is up to about one width away
         out = pd.DataFrame({"taxon_id": t["taxon_id"], "year": t["year"], "n": n * inside,
                             "n_certain": n * certain, "n_possible": n * possible, "n_unknown": n * (inside & unknown)})
         out = out[possible].groupby(["taxon_id", "year"], sort=True)[_COUNTS].sum().reset_index()
