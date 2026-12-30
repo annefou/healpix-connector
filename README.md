@@ -75,8 +75,9 @@ Climate DT also needs a DestinE account and the `climatedt` pixi environment.
 - **Species cubes.** Count records per species, year and cell, store the cube once at the finest
   HEALPix level, and compute coarser cells or the EEA grid from it on request, with a lowest and
   highest count where positions are uncertain. Saved as Zarr v3 with its source datasets,
-  licence, STAC item and RO-Crate. Counts are records, not abundance. Tested with 2.4 million
-  records.
+  licence, STAC item and RO-Crate. Each count keeps its type of record, so that what instruments
+  recorded can be left out: `cube.select(without="MachineObservation")`. Counts are records, not
+  abundance. Tested with 2.4 million records.
 - **Protected areas and indicators.** Read site boundaries (Natura 2000, EUNIS or any GeoJSON),
   tag the records inside them, and compute the share of one area that lies in another, with
   bounds for the cells on the boundary, or what changed between two dates.

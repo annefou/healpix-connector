@@ -3,7 +3,7 @@
 The folder holds the counts themselves and everything needed to understand them:
 
 - ``cube.zarr``: the cube, as one Zarr v3 store with two groups. ``rows`` is the
-  stored cube, one row per taxon, year, cell and stated uncertainty; :func:`read`
+  stored cube, one row per taxon, year, cell, stated uncertainty and type of record; :func:`read`
   gives the :class:`~healpix_connector.cube.Cube` back. ``counts/10`` is the same
   records as taxon x year x cell at a coarser depth, to combine with other HEALPix
   data and to show on a map. The metadata follow the GRID4EARTH stores: CF-1.13
@@ -128,6 +128,13 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
                           {"long_name": "stated uncertainty of the position; NaN if none is stated", "units": "m"}),
         "n": (t["n"].to_numpy(dtype=np.int32), {"long_name": "number of records", "units": "1"}),
     }
+    if "record_type" in t:
+        kinds = list(cube.record_types())
+        columns["record_type"] = (
+            t["record_type"].map({k: i for i, k in enumerate(kinds)}).to_numpy(dtype=np.int16),
+            # CF section 3.5: numbers with a meaning each
+            {"long_name": "type of the records (Darwin Core basisOfRecord)",
+             "flag_values": np.arange(len(kinds), dtype=np.int16), "flag_meanings": " ".join(kinds)})
     rows = xr.Dataset({k: (("rows",), v, {**a, "grid_mapping": "crs"} if k in ("n", "uncertainty_m") else a)
                        for k, (v, a) in columns.items()})
     # no ``dggs`` declaration here: that convention is for one value per cell
@@ -307,6 +314,7 @@ def write_geoparquet(cube: Cube, path) -> None:
         # every HEALPix number fits a signed integer, which more tools read exactly
         "cell": pa.array(t["cell"].to_numpy().astype(np.int64)),
         "uncertainty_m": pa.array(t["uncertainty_m"].to_numpy(dtype=float), from_pandas=True),
+        **({"record_type": pa.array(t["record_type"].tolist(), pa.string())} if "record_type" in t else {}),
         "n": pa.array(t["n"].to_numpy(), pa.int32()),
         "geometry": pa.array([w.tobytes() for w in wkb], pa.binary()),
     })
@@ -334,7 +342,12 @@ def read(path) -> Cube:
     ids = names["taxon_ids"]
     t = pd.DataFrame({"taxon_id": pd.Series(ids)[rows["taxon"][:]].to_numpy(), "year": rows["year"][:],
                       "cell": rows["cell_ids"][:], "uncertainty_m": rows["uncertainty_m"][:], "n": rows["n"][:]})
-    t = t.sort_values(["taxon_id", "year", "cell", "uncertainty_m"], ignore_index=True)
+    order = ["taxon_id", "year", "cell", "uncertainty_m"]
+    if "record_type" in rows:  # not in cubes written before 0.6
+        kinds = np.array(rows["record_type"].attrs["flag_meanings"].split(), dtype=object)
+        t.insert(4, "record_type", kinds[rows["record_type"][:]])
+        order.append("record_type")
+    t = t.sort_values(order, ignore_index=True)
     return Cube(about["depth"], t, dict(zip(ids, names["taxon_names"])), about["left_out"],
                 root.attrs["provenance"])
 
@@ -346,13 +359,19 @@ def _readme(folder, cube, title, description, name, version, licence, datasets, 
     # xarray reads times in nanoseconds unless told otherwise, which start in 1677
     old = (',\n             decode_times=xr.coders.CFDatetimeCoder(time_unit="s"))  # for years before 1678'
            if years[0] < 1678 else ")")
+    kinds = ("\n- **Types of record:** " + ", ".join(f"{k} {n:,}" for k, n in cube.record_types().items())
+             if "record_type" in cube.table else "")
+    kind_row = ("| `record_type` | Type of the records, as a number. Its attribute `flag_meanings` lists the names in order |\n"
+                if kinds else "")
+    without = ('cube.select(without="MachineObservation")                      # leave out what instruments recorded\n'
+               if "MachineObservation" in kinds else "")
     left = ", ".join(f"{v:,} ({k})" for k, v in cube.left_out.items()) or "none"
     (folder / "README.md").write_text(f"""# {title}
 
 {description}
 
 - **Version:** {name}, {version}, finished {ended}
-- **Content:** {cube.n_records:,} records of {len(cube.taxa)} taxa, {years[0]} to {years[1]}, in {len(cube.table):,} rows
+- **Content:** {cube.n_records:,} records of {len(cube.taxa)} taxa, {years[0]} to {years[1]}, in {len(cube.table):,} rows{kinds}
 - **Records left out:** {left}
 - **Licence:** [{licence}]({_LICENCES[licence]}), the most restrictive of the {len(datasets)} source datasets
 - **Made by:** [{creator['name']}]({creator['orcid']}) with [healpix-connector]({URL}) {software_version}
@@ -390,7 +409,7 @@ ending in `_total` add up all taxa and years, for maps.
 | `year` | Year of the event, not of publication |
 | `cell_ids` | HEALPix cell at depth {cube.depth}, NESTED, WGS84 |
 | `uncertainty_m` | Stated uncertainty of the position in metres; NaN if none is stated |
-| `n` | Number of records |
+{kind_row}| `n` | Number of records |
 
 ## Use it
 
@@ -403,7 +422,7 @@ from healpix_connector import cube_files
 from healpix_connector.reporting import ReportingGrid
 
 cube = cube_files.read(".")
-cube.at_depth(10)                                              # coarser HEALPix cells
+{without}cube.at_depth(10)                                              # coarser HEALPix cells
 cube.on_grid(ReportingGrid.eea(10_000.0, (-11, 48, -5, 52)))   # the 10 km EEA grid
 ```
 """, encoding="utf-8")

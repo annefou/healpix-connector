@@ -173,3 +173,40 @@ def test_a_date_in_the_future_is_left_out_and_counted():
     now = datetime.now(timezone.utc).year
     c = cube.build([rec(date=f"{now}-01-01"), rec(date=f"{now + 1}-06-26/{now + 1}-06-26"), rec(date=str(now + 2))])
     assert c.table["year"].tolist() == [now] and c.left_out == {"date in the future": 2}
+
+
+@pytest.mark.parametrize("text, name", [
+    ("HumanObservation", "HumanObservation"), ("HUMAN_OBSERVATION", "HumanObservation"),
+    ("Human observation", "HumanObservation"), ("PRESERVED_SPECIMEN", "PreservedSpecimen"),
+    ("something  else", "something_else"), ("", "NotStated"), (None, "NotStated")])
+def test_types_of_record_are_written_one_way(text, name):
+    assert cube.record_type(text) == name
+
+
+def test_types_of_record_can_be_left_out():
+    def of(kind, **more):
+        return {**rec(**more), "basisOfRecord": kind}
+
+    records = [of("HumanObservation"), of("MACHINE_OBSERVATION"), of("MachineObservation"),
+               of("MachineObservation", taxon=9), of(None)]
+    c = cube.build(records)
+    assert c.record_types() == {"MachineObservation": 3, "HumanObservation": 1, "NotStated": 1}
+    kept = c.select(without="MACHINE_OBSERVATION")
+    assert kept.n_records == 2 and 9 not in kept.taxa
+    assert kept.left_out == {"type of record not selected: MachineObservation": 3}
+    assert kept.provenance["cube"]["records_kept"] == 2
+    assert c.n_records == 5 and c.left_out == {}  # the original is unchanged
+    # the same as never reading them
+    same = cube.build([records[0], records[4]])
+    assert kept.at_depth(10).equals(same.at_depth(10))
+    assert c.select(only=["HumanObservation", "NotStated"]).table.equals(kept.table)
+
+
+def test_a_selection_must_name_types_that_are_there():
+    c = cube.build([{**rec(), "basisOfRecord": "HumanObservation"}])
+    with pytest.raises(ValueError, match="FossilSpecimen"):
+        c.select(without="FossilSpecimen")
+    with pytest.raises(ValueError, match="either"):
+        c.select()
+    with pytest.raises(ValueError, match="either"):
+        c.select(only="HumanObservation", without="HumanObservation")

@@ -7,6 +7,7 @@ version may change the public API.
 
 ### Added
 - Tutorial 05: use a species cube at a web address, without downloading it.
+- Species cubes keep the type of each record (Darwin Core `basisOfRecord`), written one way for GBIF and OBIS. `Cube.record_types` counts them, and `Cube.select` leaves some out, such as what instruments recorded. Cubes written by earlier versions can still be read, but do not have it.
 
 ### Fixed
 - The `cube` extra installs `fsspec` and `aiohttp`. Without them, opening a cube at a web address failed after a normal installation.

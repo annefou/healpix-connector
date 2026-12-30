@@ -74,6 +74,32 @@ def test_a_cube_comes_back_as_it_was_written(tmp_path):
     pd.testing.assert_frame_equal(back.at_depth(8), c.at_depth(8), check_dtype=False)
 
 
+def test_the_types_of_record_are_written_and_read(tmp_path):
+    c = cube.build([{**rec(), "basisOfRecord": "HumanObservation"}, {**rec(), "basisOfRecord": "HUMAN_OBSERVATION"},
+                    {**rec(), "basisOfRecord": "MACHINE_OBSERVATION"}, rec()])
+    folder = write(tmp_path / "x", c)
+    assert cube_files.read(folder).record_types() == c.record_types()
+    rows = xr.open_zarr(folder / "cube.zarr", group="rows")["record_type"]
+    assert rows.attrs["flag_meanings"].split()[0] == "HumanObservation"
+    assert list(rows.attrs["flag_values"]) == [0, 1, 2]
+    text = (folder / "README.md").read_text(encoding="utf-8")
+    assert "HumanObservation 2, " in text and 'without="MachineObservation"' in text
+    write(tmp_path / "y", c.select(without="MachineObservation"))  # a selection can be published too
+
+
+def test_a_cube_written_before_types_were_kept_still_works(tmp_path):
+    import zarr
+
+    c = made()
+    old = cube.Cube(c.depth, c.table.drop(columns="record_type"), c.taxa, c.left_out, c.provenance)
+    folder = write(tmp_path / "x", old)
+    assert "record_type" not in zarr.open_group(folder / "cube.zarr", mode="r")["rows"]
+    back = cube_files.read(folder)
+    pd.testing.assert_frame_equal(back.at_depth(8), c.at_depth(8), check_dtype=False)
+    with pytest.raises(ValueError, match="build it again"):
+        back.select(without="MachineObservation")
+
+
 def test_a_cube_opens_at_a_web_address(tmp_path):
     # needs fsspec and aiohttp, which the cube extra declares: do not skip without them
     import functools
