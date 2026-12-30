@@ -328,8 +328,59 @@ def _scale(crs: str, lon, lat, x, y, step_m: float = 100.0) -> np.ndarray:
     return np.linalg.svd(jac, compute_uv=False)[:, 0]
 
 
+# one full date, with or without a time, or a range that starts and ends on it
+_DAY = r"(\d{4}-\d{2}-\d{2})(?:[T ][^/]*)?(?:/\1(?:[T ][^/]*)?|/\d{2}:[^/]*)?"
+
+
+def overlaps(records, *, decimals: int = 2):
+    """Pairs of datasets that seem to hold the same sightings, as a DataFrame.
+
+    A repository can publish one survey twice, in a national dataset and in an
+    international one, and a cube then counts it twice. The identifiers of the
+    records do not show it. This compares what they say: two records match when they
+    have the same taxon, the same day, and the same position rounded to ``decimals``
+    (2 is about 1 km). Records that do not state one full day are not compared.
+
+    One row per pair with a match, the largest number first:
+
+    - ``dataset_id``, ``records``: the smaller dataset, and how many of its records
+      were compared.
+    - ``other_id``, ``other_records``: the larger one.
+    - ``shared``: records of the smaller one with a match in the larger one.
+    - ``share``: ``shared / records``. Near 1, the smaller one is probably a copy.
+
+    It is a hint, not a proof: two observers can see different animals of one species
+    on one day at one place. Look at the datasets, then give the copy to :func:`build`
+    as ``without_datasets``.
+    """
+    import pandas as pd
+
+    t = pd.DataFrame([(r.get("dataset_id"), r.get("taxon_id"), str(r.get("eventDate") or "").strip(),
+                       r.get("decimalLongitude"), r.get("decimalLatitude")) for r in records],
+                     columns=["dataset_id", "taxon_id", "day", "lon", "lat"])
+    one_day = re.compile(_DAY).fullmatch
+    t = t[np.array([one_day(d) is not None for d in t["day"]], dtype=bool)].dropna()
+    t["day"] = t["day"].str[:10]
+    for k in ("lon", "lat"):
+        t[k] = t[k].astype(float).round(decimals) + 0.0  # and -0.0 is 0.0
+    size = t["dataset_id"].value_counts()
+    where = ["taxon_id", "day", "lon", "lat"]
+    n = t.groupby([*where, "dataset_id"]).size().rename("n").reset_index()
+    n = n[n.duplicated(where, keep=False)]
+    pairs = n.merge(n, on=where, suffixes=("", "_other"))
+    a, b = pairs["dataset_id"].map(size), pairs["dataset_id_other"].map(size)
+    pairs = pairs[(a < b) | ((a == b) & (pairs["dataset_id"] < pairs["dataset_id_other"]))]
+    out = (pairs.assign(shared=np.minimum(pairs["n"], pairs["n_other"]))
+           .groupby(["dataset_id", "dataset_id_other"])["shared"].sum().reset_index()
+           .rename(columns={"dataset_id_other": "other_id"}))
+    out.insert(1, "records", out["dataset_id"].map(size).astype("int64"))
+    out.insert(3, "other_records", out["other_id"].map(size).astype("int64"))
+    out["share"] = out["shared"] / out["records"]
+    return out.sort_values(["shared", "dataset_id", "other_id"], ascending=[False, True, True], ignore_index=True)
+
+
 def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = None,
-          provenance: dict | None = None) -> Cube:
+          without_datasets=(), provenance: dict | None = None) -> Cube:
     """A :class:`Cube` from the records of one repository.
 
     ``records`` is what every connector returns (``Result.records``); pass its
@@ -339,6 +390,9 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
 
     ``max_uncertainty_m`` leaves out records that state a larger uncertainty.
     Records that state none are kept, and counted in ``n_unknown``.
+
+    ``without_datasets`` leaves out whole datasets, by ``dataset_id``: the copies that
+    :func:`overlaps` helps to find. An identifier that no record has is an error.
     """
     import pandas as pd
 
@@ -349,11 +403,20 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
     if len(origins) > 1:
         raise ValueError(f"records from one source and taxonomy at a time, got {sorted(map(str, origins))}")
 
+    if isinstance(without_datasets, str):
+        without_datasets = [without_datasets]
+    unwanted = set(without_datasets)
+    if missing := unwanted - {r.get("dataset_id") for r in records}:
+        raise ValueError(f"no records of dataset {sorted(map(str, missing))}")
+
     left_out, rows, taxa = Counter(), [], {}
     year_only = 0
     years = {}  # many records share a date, and reading one is slow
     types = {}
     for r in records:
+        if r.get("dataset_id") in unwanted:
+            left_out[f"dataset left out: {r['dataset_id']}"] += 1
+            continue
         if str(r.get("occurrenceStatus") or "").strip().lower() == "absent":
             left_out["recorded as absent"] += 1
             continue
@@ -395,7 +458,7 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
             "repository": source, "taxonomy": taxonomy, "taxonomy_key": key,
             "depth": int(depth), "ellipsoid": ELLIPSOID, "indexing_scheme": "nested",
             "time": "year of eventDate, else the record's year",
-            "max_uncertainty_m": max_uncertainty_m,
+            "max_uncertainty_m": max_uncertainty_m, "without_datasets": sorted(unwanted),
             "records_read": len(records), "records_kept": len(rows),
             "record_types": dict(kinds.most_common()), "year_only_dates": year_only, "left_out": dict(left_out),
         },

@@ -81,16 +81,23 @@ def normalise(rec: dict) -> dict:
 
 
 def match_name(name: str, session=None) -> dict:
-    """Resolve a scientific name to an AphiaID through OBIS's taxon endpoint."""
+    """Resolve a scientific name to an AphiaID through OBIS's taxon endpoint.
+
+    A name that OBIS does not know is an error: without an AphiaID, :func:`search`
+    would read every taxon. OBIS does not know all the groups of WoRMS; look there
+    for the AphiaID of a missing one.
+    """
     import requests
 
     session = session or requests.Session()
     d = _get(session, f"{API}/taxon/{name}")
     hits = d.get("results") or []
     top = hits[0] if hits else {}
-    return {"query": name, "backbone": BACKBONE,
-            # OBIS returns the AphiaID as taxonID; its aphiaID field is often null.
-            "aphia_id": top.get("taxonID") or top.get("aphiaID"),
+    # OBIS returns the AphiaID as taxonID; its aphiaID field is often null.
+    aphia_id = top.get("taxonID") or top.get("aphiaID")
+    if aphia_id is None:
+        raise ValueError(f"OBIS does not know the name {name!r}; look for its AphiaID in WoRMS")
+    return {"query": name, "backbone": BACKBONE, "aphia_id": aphia_id,
             "name": top.get("scientificName"), "rank": top.get("taxonRank"),
             "accepted_name": top.get("acceptedNameUsage"), "matches": len(hits)}
 

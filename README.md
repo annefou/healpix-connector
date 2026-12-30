@@ -78,6 +78,8 @@ Climate DT also needs a DestinE account and the `climatedt` pixi environment.
   licence, STAC item and RO-Crate. Each count keeps its type of record, so that what instruments
   recorded can be left out: `cube.select(without="MachineObservation")`. Counts are records, not
   abundance. Tested with 2.4 million records.
+- **Sightings published twice.** `cube.overlaps` lists the datasets that seem to hold the same
+  sightings, so that you can leave a copy out of a cube.
 - **Species richness.** The number of species per equal-area cell, and the number expected for the
   same number of records everywhere (Hurlbert's ES50), so that a map does not only show where
   people looked.

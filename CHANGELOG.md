@@ -9,6 +9,11 @@ version may change the public API.
 - `richness`: species per HEALPix cell, and the number expected in an equal sample of records (Hurlbert 1971, ES50), with tutorial 07.
 - Tutorial 06: combine a species cube with the depth of the sea (GEBCO 2024 on HEALPix).
 
+- `cube.overlaps`: lists the datasets that seem to hold the same sightings, and `cube.build(..., without_datasets=...)` leaves out a copy and counts it.
+
+### Fixed
+- `obis.match_name` and `gbif.match_name` raise an error for an unknown name. They returned no identifier, and a search with none reads every taxon.
+
 ### Changed
 - Tutorial 05 shows how to leave out what instruments recorded, with a cube that has the types of record.
 
