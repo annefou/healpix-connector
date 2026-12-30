@@ -272,6 +272,54 @@ class Cube:
                 footprints.append((i, drawn[key], drawn[key].size == 1))
         return self._counts(own, footprints, "cell")
 
+    def in_site(self, site, *, uncertainty: bool = True):
+        """The counts inside one :class:`~healpix_connector.sites.Site`, as a DataFrame.
+
+        One row per taxon and year with a record that is, or may be, in the site:
+
+        - ``n``: records published at a position inside it (in a cell whose centre is).
+        - ``n_certain``: those whose whole uncertainty circle is inside.
+        - ``n_possible``: those whose circle touches the site, and those published
+          inside without a stated uncertainty.
+        - ``n_unknown``: the records of ``n`` that state no uncertainty.
+
+        ``n_certain <= n <= n_possible``, up to the cells on the boundary, which get
+        smaller with ``site.depth``. A small site inside large circles has a wide
+        range, and that is the answer: the records cannot say.
+
+        Records are counted only if they are in the cube. Read a wider area than the
+        site, or ``n_possible`` misses what was published just outside it.
+        """
+        import pandas as pd
+
+        if site.depth > self.depth:
+            raise ValueError(f"the site is at depth {site.depth}, finer than the stored {self.depth}")
+        t = self.table
+        own = t["cell"].to_numpy(dtype=np.uint64) >> np.uint64(2 * (self.depth - site.depth))
+        inside = np.isin(own, site.centre)
+        n = t["n"].to_numpy()
+        r = t["uncertainty_m"].to_numpy(dtype=float)
+        unknown = ~np.isfinite(r)
+        certain, possible = np.zeros(len(t), dtype=bool), inside.copy()
+        if uncertainty and len(t):
+            self._check_footprints(cell_area_m2(site.depth))
+            lon, lat = self._positions()
+            stored, drawn = t["cell"].to_numpy(), {}
+            for i in np.flatnonzero(~unknown):
+                key = (stored[i], r[i])
+                if key not in drawn:
+                    cells = disc_cells(lon[i], lat[i], r[i], site.depth)
+                    drawn[key] = (bool(np.isin(cells, site.interior).all()),
+                                  bool(np.isin(cells, site.cell_ids, assume_unique=True).any()))
+                certain[i], touches = drawn[key]
+                certain[i] &= inside[i]
+                possible[i] |= touches
+        out = pd.DataFrame({"taxon_id": t["taxon_id"], "year": t["year"], "n": n * inside,
+                            "n_certain": n * certain, "n_possible": n * possible, "n_unknown": n * (inside & unknown)})
+        out = out[possible].groupby(["taxon_id", "year"], sort=True)[_COUNTS].sum().reset_index()
+        out.insert(1, "taxon_name", out["taxon_id"].map(self.taxa))
+        return out if uncertainty else out.drop(columns=["n_certain", "n_possible"])
+
     def on_grid(self, grid: ReportingGrid, *, uncertainty: bool = True):
         """The counts on the squares of ``grid``, such as ``ReportingGrid.eea(...)``.
 

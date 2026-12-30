@@ -3,6 +3,11 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor
 version may change the public API.
 
+## Unreleased
+
+### Added
+- `Cube.in_site`: records per taxon and year inside one site, such as a Natura 2000 site, with the lowest and highest count that the stated uncertainties allow.
+
 ## 0.7.0 (2026-12-30)
 
 ### Added
