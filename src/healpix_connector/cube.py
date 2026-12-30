@@ -26,6 +26,10 @@ record is stored with it, so each grid gets its own range:
 ``n_certain <= n <= n_possible`` always holds. ``n`` adds up to the records kept;
 ``n_possible`` does not, because one record may be possible in several cells.
 
+**Each row keeps the type of its records**: seen by a person, detected by a machine, a
+specimen. One underwater microphone can give more records than every observer around
+it, so :meth:`Cube.select` leaves types out before counting.
+
 A record is placed in the year of its ``eventDate``, or in its ``year`` when it has
 no ``eventDate``. A date such as ``10/06/2016``
 does not say which number is the month, but its year is clear, so it counts;
@@ -61,6 +65,23 @@ from healpix_connector.sample import date_interval
 MAX_FOOTPRINT_CELLS = 5_000_000
 
 _COUNTS = ["n", "n_certain", "n_possible", "n_unknown"]
+
+
+#: Darwin Core's values of ``basisOfRecord``, and ``Observation``, which GBIF adds.
+RECORD_TYPES = ("HumanObservation", "MachineObservation", "Observation", "Occurrence", "PreservedSpecimen",
+                "FossilSpecimen", "LivingSpecimen", "MaterialSample", "MaterialEntity", "MaterialCitation")
+_TYPE = {t.lower(): t for t in RECORD_TYPES}
+NOT_STATED = "NotStated"
+
+
+def record_type(basis_of_record) -> str:
+    """``basisOfRecord`` written one way: GBIF and OBIS spell the same type differently.
+
+    ``MATERIAL_SAMPLE`` and ``Material sample`` both give ``MaterialSample``. A value
+    outside :data:`RECORD_TYPES` is kept, without its spaces; none gives ``NotStated``.
+    """
+    text = str(basis_of_record or "").strip()
+    return _TYPE.get(re.sub(r"[\W_]+", "", text).lower()) or "_".join(text.split()) or NOT_STATED
 
 
 _SLASHED = re.compile(r"(?:(\d{4})/(\d{1,2})/(\d{1,2})|(\d{1,2})/(\d{1,2})/(\d{4}))")
@@ -125,9 +146,10 @@ def _uncertainty(record) -> float:
 class Cube:
     """Occurrence counts per taxon, year and cell. Build one with :func:`build`.
 
-    ``table`` has one row per taxon, year, cell and stated uncertainty, with the
-    columns ``taxon_id``, ``year``, ``cell``, ``uncertainty_m`` (NaN when none is
-    stated) and ``n``. ``taxa`` maps each ``taxon_id`` to its name. ``left_out``
+    ``table`` has one row per taxon, year, cell, stated uncertainty and type of record,
+    with the columns ``taxon_id``, ``year``, ``cell``, ``uncertainty_m`` (NaN when none
+    is stated), ``record_type`` (see :func:`record_type`; missing in cubes written
+    before 0.6) and ``n``. ``taxa`` maps each ``taxon_id`` to its name. ``left_out``
     counts the records that are not in the cube, by reason.
     """
 
@@ -141,6 +163,40 @@ class Cube:
     def n_records(self) -> int:
         """Number of records in the cube."""
         return int(self.table["n"].sum())
+
+    def record_types(self) -> dict:
+        """Number of records of each type, the most frequent first."""
+        if "record_type" not in self.table:
+            raise ValueError("this cube was made before types of record were kept: build it again to have them")
+        n = self.table.groupby("record_type")["n"].sum().sort_values(ascending=False, kind="stable")
+        return {str(k): int(v) for k, v in n.items()}
+
+    def select(self, *, only=None, without=None) -> Cube:
+        """The cube with some types of record, as a new :class:`Cube`.
+
+        Give ``only`` or ``without``: one type or several, spelled as in
+        :meth:`record_types` or as GBIF does. ``cube.select(without="MachineObservation")``
+        leaves out what instruments recorded. The records left out are added to
+        ``left_out``, and the choice to ``provenance["cube"]``.
+        """
+        if (only is None) == (without is None):
+            raise ValueError("give either only or without")
+        have = self.record_types()
+        given = only if only is not None else without
+        asked = {record_type(v) for v in ([given] if isinstance(given, str) else given)}
+        if asked - set(have):
+            raise ValueError(f"no records of type {sorted(asked - set(have))} here; there are {list(have)}")
+        kept = asked if only is not None else set(have) - asked
+        table = self.table[self.table["record_type"].isin(kept)].reset_index(drop=True)
+        left_out = dict(self.left_out)
+        for k, n in have.items():
+            if k not in kept:
+                left_out[f"type of record not selected: {k}"] = n
+        present = set(table["taxon_id"])
+        about = {**self.provenance.get("cube", {}), "record_types": {k: n for k, n in have.items() if k in kept},
+                 "records_kept": int(table["n"].sum()), "left_out": left_out}
+        return Cube(self.depth, table, {k: v for k, v in self.taxa.items() if k in present}, left_out,
+                    {**self.provenance, "cube": about})
 
     def _positions(self) -> tuple[np.ndarray, np.ndarray]:
         from healpix_geo import nested
@@ -296,6 +352,7 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
     left_out, rows, taxa = Counter(), [], {}
     year_only = 0
     years = {}  # many records share a date, and reading one is slow
+    types = {}
     for r in records:
         if str(r.get("occurrenceStatus") or "").strip().lower() == "absent":
             left_out["recorded as absent"] += 1
@@ -320,13 +377,17 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
             continue
         year_only += _slashed_year(r.get("eventDate")) is not None
         taxa.setdefault(taxon, r.get("taxon_name"))
-        rows.append((taxon, year, float(lon), float(lat), unc))
+        basis = r.get("basisOfRecord")
+        if basis not in types:
+            types[basis] = record_type(basis)
+        rows.append((taxon, year, float(lon), float(lat), unc, types[basis]))
 
-    t = pd.DataFrame(rows, columns=["taxon_id", "year", "lon", "lat", "uncertainty_m"])
+    t = pd.DataFrame(rows, columns=["taxon_id", "year", "lon", "lat", "uncertainty_m", "record_type"])
     t["cell"] = (assign_cells(t["lon"], t["lat"], depth) if rows else np.zeros(0)).astype(np.uint64)
-    table = (t.groupby(["taxon_id", "year", "cell", "uncertainty_m"], dropna=False, sort=True)
+    table = (t.groupby(["taxon_id", "year", "cell", "uncertainty_m", "record_type"], dropna=False, sort=True)
              .size().rename("n").reset_index())
     source, taxonomy, key = next(iter(origins), (None, None, None))
+    kinds = Counter(row[5] for row in rows)
     return Cube(int(depth), table, taxa, dict(left_out), {
         **(provenance or {}),
         "cube": {
@@ -336,6 +397,6 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
             "time": "year of eventDate, else the record's year",
             "max_uncertainty_m": max_uncertainty_m,
             "records_read": len(records), "records_kept": len(rows),
-            "year_only_dates": year_only, "left_out": dict(left_out),
+            "record_types": dict(kinds.most_common()), "year_only_dates": year_only, "left_out": dict(left_out),
         },
     })
