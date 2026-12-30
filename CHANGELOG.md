@@ -6,6 +6,7 @@ version may change the public API.
 ## Unreleased
 
 ### Added
+- `richness`: species per HEALPix cell, and the number expected in an equal sample of records (Hurlbert 1971, ES50), with tutorial 07.
 - Tutorial 06: combine a species cube with the depth of the sea (GEBCO 2024 on HEALPix).
 
 ### Changed
