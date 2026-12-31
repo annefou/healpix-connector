@@ -13,13 +13,14 @@ needs nothing but a network connection: no account, no API key, no credentials.
 | 05 | `05_species_cubes.py` | use a species cube that is already online: maps, EEA grid, what a count is worth |
 | 06 | `06_sea_depth.py` | combine a species cube with another HEALPix dataset, the depth of the sea |
 | 07 | `07_species_richness.py` | where are the most species, and is it only because more people looked? |
-| 08 | `08_records_to_ebvs.py` | two Essential Biodiversity Variables from one store, on the same cells and years |
+| 08 | `08_records_to_ebvs.py` | two Essential Biodiversity Variables from one store, and a third from satellites stored the same way |
+| 09 | `09_any_grid.py` | European, global, polar and national grids from one store, and how long each takes |
 
 ```bash
 pixi run -e notebooks jupyter lab notebooks/00_store_once.ipynb
 ```
 
-Start with 00, which shows what the library is for, and 08 if you work with EBVs. 01, 03 and 04
+Start with 00, which shows what the library is for, then 09 for grids, and 08 if you work with EBVs. 01, 03 and 04
 teach the library itself. 02 is background, for readers who want to see what equal area is
 worth. 05 stands alone, and is the one to send to somebody who only wants to use the data.
 

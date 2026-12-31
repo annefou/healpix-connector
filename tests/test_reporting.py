@@ -249,3 +249,18 @@ def test_the_eea_cell_code_matches_a_published_one():
                                     lon[0] + pad, lat[0] + pad))
         idx = g.index_of_projected(*q)[0]
         assert g.cell_codes()[idx] == expected
+
+
+def test_codes_of_some_squares_match_the_codes_of_all():
+    g = ReportingGrid.eea(10_000, (-4.0, 51.0, 9.0, 58.0))
+    some = np.array([g.n_squares - 1, 0, g.n_east, 7])
+    assert list(g.cell_codes(some)) == list(g.cell_codes()[some])
+    assert g.cell_codes(np.array([], dtype=int)).size == 0
+    with pytest.raises(ValueError, match="square indices"):
+        g.cell_codes([g.n_squares])
+
+
+def test_a_fine_grid_of_europe_names_only_the_squares_asked_for():
+    g = ReportingGrid.eea(1_000, (-32.0, 27.0, 45.0, 74.0))
+    assert g.n_squares > 40_000_000          # naming them all takes minutes
+    assert g.cell_codes([0])[0].startswith("1kmE")

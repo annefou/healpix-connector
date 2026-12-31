@@ -178,8 +178,9 @@ Rendered at **<https://annefou.github.io/healpix-connector/>**, with an
 network connection. Start with
 [`00_store_once`](notebooks/00_store_once.ipynb): one store, reported on four grids, computed at any
 scale, and combined with sea depth and fishing.
-[`08_records_to_ebvs`](notebooks/08_records_to_ebvs.ipynb) then computes two Essential Biodiversity
-Variables from it. To read records yourself, go to
+[`09_any_grid`](notebooks/09_any_grid.ipynb) then makes European, global, polar and national grids from
+one store, each in about a second, and
+[`08_records_to_ebvs`](notebooks/08_records_to_ebvs.ipynb) prepares Essential Biodiversity Variables. To read records yourself, go to
 [`01_getting_started`](notebooks/01_getting_started.ipynb): depth, regions, connectors, and what a
 result obliges you to cite. To use a species cube that is already
 online, go straight to [`05_species_cubes`](notebooks/05_species_cubes.ipynb);

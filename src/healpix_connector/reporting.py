@@ -149,14 +149,19 @@ class ReportingGrid:
         E, N = np.meshgrid(e, n)
         return E.ravel(), N.ravel()
 
-    def cell_codes(self) -> np.ndarray:
-        """EEA grid cell codes, row-major, e.g. ``10kmE400N300``."""
+    def cell_codes(self, squares=None) -> np.ndarray:
+        """EEA grid cell codes, e.g. ``10kmE400N300``, of ``squares`` (indices), or of all, row-major.
+
+        A 1 km grid of Europe has over 40 million squares: pass the ones you need.
+        """
         r = self.resolution_m
         tag = f"{int(r // 1000)}km" if r >= 1000 else f"{int(r)}m"
-        col = (self.east_min / r + np.arange(self.n_east)).astype(np.int64)
-        row = (self.north_min / r + np.arange(self.n_north)).astype(np.int64)
-        C, R = np.meshgrid(col, row)
-        return np.array([f"{tag}E{c}N{n}" for c, n in zip(C.ravel(), R.ravel())], dtype=object)
+        index = np.arange(self.n_squares) if squares is None else np.asarray(squares, dtype=np.int64)
+        if index.size and (index.min() < 0 or index.max() >= self.n_squares):
+            raise ValueError(f"square indices must be from 0 to {self.n_squares - 1}")
+        col = (self.east_min / r + index % self.n_east).astype(np.int64)
+        row = (self.north_min / r + index // self.n_east).astype(np.int64)
+        return np.array([f"{tag}E{c}N{n}" for c, n in zip(col, row)], dtype=object)
 
     def index_of_projected(self, easting: np.ndarray, northing: np.ndarray) -> np.ndarray:
         """Square index of each projected point; -1 for points outside the grid."""

@@ -361,7 +361,8 @@ class Cube:
                 footprints.append((i, (R * grid.n_east + C)[ok], C.size == 1))
         out = self._counts(own, footprints, "square")
         out = out[out["square"] >= 0].reset_index(drop=True)
-        out.insert(4, "code", grid.cell_codes()[out["square"].to_numpy(dtype=np.int64)])
+        used, where = np.unique(out["square"].to_numpy(dtype=np.int64), return_inverse=True)
+        out.insert(4, "code", grid.cell_codes(used)[where])
         return out
 
 

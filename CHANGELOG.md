@@ -7,10 +7,13 @@ version may change the public API.
 
 ### Added
 - Tutorial 00, *Store once, use everywhere*: one store reported on four grids, computed at any scale, and combined with sea depth and fishing.
-- Tutorial 08, *From records to Essential Biodiversity Variables*: species distributions and taxonomic diversity from one store.
+- Tutorial 08, *From records to Essential Biodiversity Variables*: species distributions and taxonomic diversity from one store, and a published forest dataset stored the same way.
+- Tutorial 09, *Any grid, in a second*: one cube counted on European, global, polar and national grids, with the time each takes.
+- `ReportingGrid.cell_codes` accepts the squares to name.
 
 ### Changed
 - The README and the website start with what one common store makes possible. Equal area is now background reading.
+- `Cube.on_grid` is much faster on fine grids. It named every square of the grid, over 40 million for Europe at 1 km; it now names only those with records.
 
 ## 0.7.1 (2026-12-30)
 

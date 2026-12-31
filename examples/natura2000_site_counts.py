@@ -57,7 +57,7 @@ def squares_touched(c, site, size_m):
     grid = ReportingGrid.eea(size_m, BOX)
     lon, lat = nested.healpix_to_lonlat(site.cell_ids, np.uint8(site.depth), ellipsoid="WGS84")
     touched = np.unique(grid.index_of_projected(*_to_projected(grid.crs, np.asarray(lon), np.asarray(lat))))
-    codes = set(np.asarray(grid.cell_codes())[touched[touched >= 0]])
+    codes = set(grid.cell_codes(np.unique(touched[touched >= 0])))
     t = c.on_grid(grid, uncertainty=False)
     area = len(codes) * size_m**2 / 1e6
     return {"squares": len(codes), "area_km2": area, "site_share_of_area": round(site.area_km2 / area, 4),
