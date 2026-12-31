@@ -9,6 +9,7 @@ version may change the public API.
 - Tutorial 00, *Store once, use everywhere*: one store reported on four grids, computed at any scale, and combined with sea depth and fishing.
 - Tutorial 08, *From records to Essential Biodiversity Variables*: species distributions and taxonomic diversity from one store, and a published forest dataset stored the same way.
 - Tutorial 09, *Any grid, in a second*: one cube counted on European, global, polar and national grids, with the time each takes.
+- Tutorial 10, *Species records beside a digital twin*: whales, dolphins and porpoises with the sea temperature of the DestinE Climate DT, for the past and the 2040s. Its small dataset of long averages is made by `examples/climate_dt_sea_temperature.py`.
 - `ReportingGrid.cell_codes` accepts the squares to name.
 
 ### Changed

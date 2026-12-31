@@ -180,7 +180,9 @@ network connection. Start with
 scale, and combined with sea depth and fishing.
 [`09_any_grid`](notebooks/09_any_grid.ipynb) then makes European, global, polar and national grids from
 one store, each in about a second, and
-[`08_records_to_ebvs`](notebooks/08_records_to_ebvs.ipynb) prepares Essential Biodiversity Variables. To read records yourself, go to
+[`08_records_to_ebvs`](notebooks/08_records_to_ebvs.ipynb) prepares Essential Biodiversity Variables.
+[`10_digital_twin`](notebooks/10_digital_twin.ipynb) puts species records beside the DestinE Climate DT, for
+the past and the 2040s. To read records yourself, go to
 [`01_getting_started`](notebooks/01_getting_started.ipynb): depth, regions, connectors, and what a
 result obliges you to cite. To use a species cube that is already
 online, go straight to [`05_species_cubes`](notebooks/05_species_cubes.ipynb);

@@ -64,7 +64,7 @@ matplotlib = ">=3.8"
 [feature.notebooks.tasks]
 # Regenerate every .ipynb from its .py and execute it, so a committed notebook
 # cannot show output the code no longer produces.
-notebooks = "jupytext --to ipynb --execute notebooks/0*.py"
+notebooks = "jupytext --to ipynb --execute notebooks/0*.py notebooks/1*.py"
 
 [feature.docs.dependencies]
 # Builds the tutorial site. mystmd renders the committed .ipynb directly, so the
