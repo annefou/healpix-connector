@@ -71,7 +71,7 @@
     "aphia_id": 137094,
     "flags": [],
     "backbone": "WoRMS",
-    "depth": 8,
+    "level": 8,
     "cell": 218801,
     "footprint_cells": [
       218801

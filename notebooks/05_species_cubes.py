@@ -73,7 +73,7 @@ print("licence:", ds.attrs["license"])
 
 # %% [markdown]
 # The last dimension is the place: HEALPix cells of about 6.4 km, all of the
-# same area. (`10` in `counts/10` is the depth of the cells; tutorial 01
+# same area. (`10` in `counts/10` is the level of the cells; tutorial 01
 # explains it.)
 #
 # Which species have the most records?

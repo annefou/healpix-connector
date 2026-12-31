@@ -6,7 +6,7 @@ is ellipsoidal HEALPix. This module turns one into the other.
 
 The point of doing it this way is that the mapping is **static**: a reporting
 grid's squares never move, so the operator from cells to squares is built once
-per ``(depth, grid)``, cached, and then reused for every variable, every time
+per ``(level, grid)``, cached, and then reused for every variable, every time
 step and every scenario. Only the cheap part, a grouped sum, is paid per
 request. That is what makes one stored cube able to serve many reporting grids
 instead of one stored product per grid.
@@ -32,7 +32,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from healpix_connector.conventions import ELLIPSOID
+from healpix_connector.conventions import ELLIPSOID, _was_depth
 from healpix_connector.resampling import take_by_cell
 
 # The EEA reference grid is defined in ETRS89-LAEA and aligned to that CRS's
@@ -207,16 +207,17 @@ def utm_crs_for(lon: float, lat: float) -> str:
     return f"EPSG:{(32600 if lat >= 0 else 32700) + zone}"
 
 
+@_was_depth
 @dataclass(frozen=True)
 class CellToGrid:
-    """A built operator mapping HEALPix cells at ``depth`` onto ``grid``'s squares.
+    """A built operator mapping HEALPix cells at ``level`` onto ``grid``'s squares.
 
     Build it once and keep it: it depends only on the geometry, not on any data,
     so the same operator serves every variable and every time step. ``apply`` is
     then a grouped sum over ``sample_cells``.
     """
 
-    depth: int
+    level: int
     grid: ReportingGrid
     samples_per_axis: int
     sample_square: np.ndarray  # int64, index into grid squares, sorted
@@ -250,8 +251,9 @@ class CellToGrid:
         return mean, coverage
 
 
-def build_operator(grid: ReportingGrid, depth: int, samples_per_axis: int = 10) -> CellToGrid:
-    """Build the static cells-to-squares operator for ``grid`` at ``depth``.
+@_was_depth
+def build_operator(grid: ReportingGrid, level: int, samples_per_axis: int = 10) -> CellToGrid:
+    """Build the static cells-to-squares operator for ``grid`` at ``level``.
 
     Each square is sampled on a ``samples_per_axis`` x ``samples_per_axis``
     lattice of sub-square centres. Because the grid's CRS is equal-area, that
@@ -288,6 +290,6 @@ def build_operator(grid: ReportingGrid, depth: int, samples_per_axis: int = 10) 
     if not finite.all():
         lon, lat, square = lon[finite], lat[finite], square[finite]
 
-    cells = nested.lonlat_to_healpix(lon, lat, np.uint8(depth), ellipsoid=ELLIPSOID)
-    return CellToGrid(depth=int(depth), grid=grid, samples_per_axis=k,
+    cells = nested.lonlat_to_healpix(lon, lat, np.uint8(level), ellipsoid=ELLIPSOID)
+    return CellToGrid(level=int(level), grid=grid, samples_per_axis=k,
                       sample_square=square, sample_cells=np.asarray(cells, dtype=np.uint64))

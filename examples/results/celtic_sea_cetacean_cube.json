@@ -18,7 +18,7 @@
     "build": 0.89
   },
   "grids": {
-    "HEALPix depth 10": {
+    "HEALPix level 10": {
       "rows": 58236,
       "records": 30764,
       "seconds": 1.8,

@@ -33,7 +33,7 @@ REQUEST = {
 RUNS = {"hist": ({"activity": "baseline", "experiment": "hist"}, range(1990, 2015)),
         "ssp370": ({"activity": "projections", "experiment": "SSP3-7.0"}, range(2040, 2050))}
 MONTHS = range(5, 11)
-DEPTH = 10
+LEVEL = 10
 WINDOW = (-13.4, 48.6, 5.4, 61.4)      # a little inside the box that was requested
 
 CREDIT = ("This data is created based on data of the European Commission "
@@ -94,23 +94,23 @@ def main(raw, out):
     lon, lat, native = lon[sea], lat[sea], np.stack([past, future])[:, :, sea]
 
     # The model's cells are HEALPix cells on a sphere: find their numbers, and check.
-    sphere = nested.lonlat_to_healpix(lon, lat, np.uint8(DEPTH), ellipsoid="sphere").astype(np.uint64)
-    back = nested.healpix_to_lonlat(sphere, np.uint8(DEPTH), ellipsoid="sphere")
+    sphere = nested.lonlat_to_healpix(lon, lat, np.uint8(LEVEL), ellipsoid="sphere").astype(np.uint64)
+    back = nested.healpix_to_lonlat(sphere, np.uint8(LEVEL), ellipsoid="sphere")
     if np.abs(np.asarray(back[1]) - lat).max() > 1e-4:
         raise ValueError("these points are not the centres of HEALPix cells on a sphere")
 
     # Resample onto WGS84 cells of the same size.
     west, south, east, north = WINDOW
     x, y = np.meshgrid(np.arange(west, east, 0.02), np.arange(south, north, 0.01))
-    cells = np.unique(nested.lonlat_to_healpix(x.ravel(), y.ravel(), np.uint8(DEPTH), ellipsoid="WGS84")).astype(np.uint64)
-    to_wgs84 = BilinearConservative(lon, lat, cells, DEPTH)
+    cells = np.unique(nested.lonlat_to_healpix(x.ravel(), y.ravel(), np.uint8(LEVEL), ellipsoid="WGS84")).astype(np.uint64)
+    to_wgs84 = BilinearConservative(lon, lat, cells, LEVEL)
     wgs84 = np.empty((2, len(MONTHS), len(cells)))
     for p in range(2):
         for m in range(len(MONTHS)):
             wgs84[p, m], share = to_wgs84(native[p, m])
     # keep the cells that are mostly sea in the model: the model's own cell nearest to each has a value
-    centre = np.stack([np.asarray(a) for a in nested.healpix_to_lonlat(cells, np.uint8(DEPTH), ellipsoid="WGS84")])
-    in_model = nested.lonlat_to_healpix(centre[0], centre[1], np.uint8(DEPTH), ellipsoid="sphere").astype(np.uint64)
+    centre = np.stack([np.asarray(a) for a in nested.healpix_to_lonlat(cells, np.uint8(LEVEL), ellipsoid="WGS84")])
+    in_model = nested.lonlat_to_healpix(centre[0], centre[1], np.uint8(LEVEL), ellipsoid="sphere").astype(np.uint64)
     kept = np.isin(in_model, sphere) & np.isfinite(wgs84).all(axis=(0, 1))
     cells, wgs84 = cells[kept], wgs84[:, :, kept]
 
@@ -123,7 +123,7 @@ def main(raw, out):
     said = {"units": "degree_Celsius", "cell_methods": "time: mean"}
     bounds = np.array([["1990-01-01", "2015-01-01"], ["2040-01-01", "2050-01-01"]], "datetime64[s]")
     ds = cell_dataset(
-        cells, DEPTH,
+        cells, LEVEL,
         {"sea_temperature": (wgs84.mean(axis=1).astype("f4").round(2), {
             **said, "standard_name": "sea_water_potential_temperature",
             "long_name": "simulated temperature of the surface water, mean of May to October"}),

@@ -6,7 +6,7 @@ needs nothing but a network connection: no account, no API key, no credentials.
 | | | teaches |
 |---|---|---|
 | 00 | `00_store_once.py` | **start here**: store once, then report, compute, combine and feed EBVs, digital twins and AI |
-| 01 | `01_getting_started.py` | depth and equal area, regions, connectors, provenance |
+| 01 | `01_getting_started.py` | level and equal area, regions, connectors, provenance |
 | 02 | `02_equal_area.py` | equal area on real data: what it changes, and what it does not |
 | 03 | `03_changing_scale.py` | exact roll-up by the parent relation, and the two ways to get it wrong |
 | 04 | `04_reporting_grids.py` | one store served onto the EEA grid, UTM and ICES rectangles |

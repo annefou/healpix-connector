@@ -152,7 +152,7 @@ plt.show()
 from healpix_geo import nested
 
 cell = nested.lonlat_to_healpix(np.array([4.0]), np.array([51.6]), np.uint8(LEVEL), ellipsoid="WGS84")[0]
-here = cube.at_depth(LEVEL, uncertainty=False).query("cell == @cell")
+here = cube.at_level(LEVEL, uncertainty=False).query("cell == @cell")
 porpoises = here.loc[here["taxon_name"].map(species_name) == "Phocoena phocoena", "n"].sum()
 print(table[table["cell"] == cell].to_string(index=False))
 print(f"\nporpoises are {porpoises / here['n'].sum():.0%} of its records")

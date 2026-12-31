@@ -48,7 +48,7 @@ TRANSECT = (-6.0, 44.0, 14.0, 76.0)
 # A smaller box for the gear comparison, to keep the number of requests down.
 GEAR_BOX = (-2.0, 54.0, 6.0, 58.0)
 GEARS = ["bottom otter trawls", "beam trawls", "static gears"]
-DEPTH = 11
+LEVEL = 11
 
 
 def _load(gear, bbox, cache: Path | None, tag: str):
@@ -108,7 +108,7 @@ def ecoregion_ranking(intensity):
 ECOREGION_SPELLING = {"Norwegean Sea": "Norwegian Sea"}
 
 
-def ecoregion_agreement(intensity, depth):
+def ecoregion_agreement(intensity, level):
     """Do our cell-derived ecoregions agree with the ones EMODnet already carries?
 
     EMODnet tags every c-square with an `ecoregn` attribute. We can now derive the
@@ -118,7 +118,7 @@ def ecoregion_agreement(intensity, depth):
     is measurable rather than assumed away.
 
     Perfect agreement is not expected and would be suspicious. A c-square is
-    0.05 degrees and a depth-10 cell is about 6 km, so near a boundary the two
+    0.05 degrees and a level-10 cell is about 6 km, so near a boundary the two
     carve the sea slightly differently, and a cell on a shared boundary belongs to
     both neighbours while this has to pick one.
     """
@@ -126,11 +126,11 @@ def ecoregion_agreement(intensity, depth):
         nested.lonlat_to_healpix(
             np.asarray(intensity.lon, dtype=float),
             np.asarray(intensity.lat, dtype=float),
-            np.uint8(depth), ellipsoid=ELLIPSOID,
+            np.uint8(level), ellipsoid=ELLIPSOID,
         ),
         dtype="uint64",
     )
-    ours = ices.cells_to_ecoregions(cells, depth)
+    ours = ices.cells_to_ecoregions(cells, level)
     theirs = np.asarray(intensity.ecoregion, dtype=str)
 
     respelled = np.array([ECOREGION_SPELLING.get(x, x) for x in ours.tolist()], dtype=str)
@@ -146,12 +146,12 @@ def ecoregion_agreement(intensity, depth):
 
     # Do not merely claim the rest are boundary cases: ask whether each
     # disagreeing cell actually touches more than one ecoregion.
-    touching = ices.units_touching(cells[disagree], depth, "ecoregions")
+    touching = ices.units_touching(cells[disagree], level, "ecoregions")
     on_a_boundary = sum(1 for t in touching if len(t) > 1)
 
     n = max(int(assigned.sum()), 1)
     return {
-        "depth": depth,
+        "level": level,
         "c_squares": int(theirs.size),
         "assigned_by_us": int(assigned.sum()),
         "unassigned_by_us": int((~assigned).sum()),
@@ -165,15 +165,15 @@ def ecoregion_agreement(intensity, depth):
     }
 
 
-def rectangle_delivery(intensity, depth):
+def rectangle_delivery(intensity, level):
     """Serve the density store onto ICES statistical rectangles."""
-    stats = emodnet.to_cells(intensity, depth)
+    stats = emodnet.to_cells(intensity, level)
     names, mean, coverage = ices.aggregate(stats)
     answered = np.isfinite(mean)
     return stats, {
-        "depth": depth,
+        "level": level,
         "cells": int(stats.cell_ids.size),
-        "cell_area_km2": round(cell_area_m2(depth) / 1e6, 3),
+        "cell_area_km2": round(cell_area_m2(level) / 1e6, 3),
         "rectangles": int(answered.sum()),
         "median_coverage": round(float(np.median(coverage[answered])), 4),
         "density_min": round(float(np.nanmin(mean)), 6),
@@ -181,7 +181,7 @@ def rectangle_delivery(intensity, depth):
     }
 
 
-def gear_fractions(cache, depth):
+def gear_fractions(cache, level):
     """Which gear dominates each cell, as class fractions rather than a vote."""
     layers = {}
     for i, gear in enumerate(GEARS):
@@ -209,9 +209,9 @@ def gear_fractions(cache, depth):
         best[rows[win], cols[win]] = here[win]
         codes[rows[win], cols[win]] = code
 
-    oversample = needed_oversample(depth, step, (lat_min + lat_max) / 2)
+    oversample = needed_oversample(level, step, (lat_min + lat_max) / 2)
     stats = bin_categories_to_cells(
-        codes, lon_axis, lat_axis, depth, step, oversample=oversample, nodata=-1
+        codes, lon_axis, lat_axis, level, step, oversample=oversample, nodata=-1
     )
     shares = {}
     for k, gear in enumerate(GEARS):
@@ -225,7 +225,7 @@ def gear_fractions(cache, depth):
     counts = {GEARS[int(c)]: int((dominant_class == c).sum())
               for c in np.unique(dominant_class)}
     return {
-        "depth": depth,
+        "level": level,
         "cells": int(stats.n_cells),
         "gears": GEARS,
         "mean_area_share": shares,
@@ -273,7 +273,7 @@ def main():
               f"{100*r['share_of_most_intense_corrected']:6.1f}%  "
               f"({r['understated_by_pct']:+.1f}%)")
 
-    agreement = ecoregion_agreement(intensity, DEPTH)
+    agreement = ecoregion_agreement(intensity, LEVEL)
     print(f"\nour ecoregion per c-square, against the one EMODnet ships:")
     print(f"  {agreement['assigned_by_us']:,} of {agreement['c_squares']:,} "
           f"c-squares fall in an ecoregion we hold")
@@ -290,17 +290,17 @@ def main():
         print(f"  {agreement['disagreeing_cells_on_a_boundary']:,} of "
               f"{agreement['disagree']:,} sit on a cell that really does touch more")
         print("  than one ecoregion, which is checked rather than assumed: a c-square")
-        print("  is 0.05 degrees, a depth-10 cell about 6 km, and a cell on a shared")
+        print("  is 0.05 degrees, a level-10 cell about 6 km, and a cell on a shared")
         print("  boundary belongs to both sides, so one of them has to be picked.")
 
-    stats, delivery = rectangle_delivery(intensity, DEPTH)
-    print(f"\nserved onto ICES statistical rectangles from depth {DEPTH} "
+    stats, delivery = rectangle_delivery(intensity, LEVEL)
+    print(f"\nserved onto ICES statistical rectangles from level {LEVEL} "
           f"({delivery['cell_area_km2']} km2 cells):")
     print(f"  {delivery['cells']} cells -> {delivery['rectangles']} rectangles, "
           f"median coverage {delivery['median_coverage']}")
 
     print("\ngear composition, three layers reduced to class fractions:")
-    gears = gear_fractions(args.cache, DEPTH)
+    gears = gear_fractions(args.cache, LEVEL)
     for gear, share in gears["mean_area_share"].items():
         print(f"  {gear:22s} mean area share {100*share:5.1f}%, "
               f"dominates {gears['cells_where_each_gear_dominates'].get(gear, 0)} cells")

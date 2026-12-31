@@ -1,6 +1,6 @@
 """Step 4 on the test case: CHELSA bio1 attached to GBIF records.
 
-Every value carries its support (depth 8), its time status against CHELSA's
+Every value carries its support (level 8), its time status against CHELSA's
 1981-2010 climatology, and two uncertainty components (the source's own spread
 inside the cell, and the spread across the cells a record's positional
 uncertainty covers).
@@ -26,9 +26,9 @@ from healpix_connector.region import Region
 from healpix_connector.sources import chelsa
 from healpix_connector.sources.geotiff import read_window
 
-DEPTH = 8
+LEVEL = 8
 IBERIA = Region.from_bbox(-10.0, 35.0, 4.0, 44.0)
-ZARR = Path("data/converted/CHELSA_v21_bio1_on_HEALPix_depth_8.zarr")
+ZARR = Path("data/converted/CHELSA_v21_bio1_on_HEALPix_level_8.zarr")
 ZIP = Path("data/gbif/0008222-260519110011954.zip")
 OUT = Path(__file__).parent / "results"
 
@@ -43,7 +43,7 @@ def load_records() -> pd.DataFrame:
                              quoting=3, on_bad_lines="skip", low_memory=False)
     df = df.dropna(subset=["decimalLatitude", "decimalLongitude"])
     df = df[IBERIA.contains(df.decimalLongitude.values, df.decimalLatitude.values)].copy()
-    df["cell"] = assign_cells(df.decimalLongitude.values, df.decimalLatitude.values, DEPTH)
+    df["cell"] = assign_cells(df.decimalLongitude.values, df.decimalLatitude.values, LEVEL)
     return df
 
 
@@ -51,7 +51,7 @@ def main():
     src = S.open_source(ZARR)
     df = load_records()
 
-    got = S.sample_cells(src, df.cell.values, DEPTH)
+    got = S.sample_cells(src, df.cell.values, LEVEL)
     df["value"], df["source_std"] = got["value"], got["source_std"]
     df["time_status"] = [S.time_status(d, src) for d in df.year.values]
 
@@ -61,25 +61,25 @@ def main():
     recs = gbif.to_cells([{"decimalLongitude": x, "decimalLatitude": y,
                            "coordinateUncertaintyInMeters": u, "eventDate": e}
                           for x, y, u, e in zip(sample.decimalLongitude, sample.decimalLatitude,
-                                                sample.coordinateUncertaintyInMeters, sample.eventDate)], DEPTH)
-    sampled = S.sample_records(recs, src, DEPTH)
+                                                sample.coordinateUncertaintyInMeters, sample.eventDate)], LEVEL)
+    sampled = S.sample_records(recs, src, LEVEL)
     spread = np.array([r["positional_spread"] for r in sampled])
 
     # Record-weighted test 1: cell-centre pixel vs cell mean, per record.
     win = read_window(chelsa.url(1), IBERIA.bbox, pad_deg=1.0)
     from healpix_geo import nested
     cells = np.unique(df.cell.values)
-    clon, clat = nested.healpix_to_lonlat(cells, np.uint8(DEPTH), ellipsoid="WGS84")
+    clon, clat = nested.healpix_to_lonlat(cells, np.uint8(LEVEL), ellipsoid="WGS84")
     clon = np.where(clon > 180, clon - 360, clon)
     i = np.abs(win.lat[:, None] - clat[None, :]).argmin(axis=0)
     j = np.abs(win.lon[:, None] - clon[None, :]).argmin(axis=0)
     centre = pd.Series(win.values[i, j], index=cells)
-    mean = pd.Series(S.sample_cells(src, cells, DEPTH)["value"], index=cells)
+    mean = pd.Series(S.sample_cells(src, cells, LEVEL)["value"], index=cells)
     diff = (centre - mean).abs()
     df["centre_minus_mean"] = df.cell.map(diff)
 
     report = {
-        "provenance": S.provenance(src, DEPTH),
+        "provenance": S.provenance(src, LEVEL),
         "records": {
             "in_iberia": int(len(df)),
             "with_a_value": int(df.value.notna().sum()),

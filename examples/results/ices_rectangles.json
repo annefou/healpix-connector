@@ -23,7 +23,7 @@
     "worst_understatement_pct": 80.75
   },
   "served_from_healpix": {
-    "depth": 9,
+    "level": 9,
     "cells": 1480,
     "cell_area_km2": 162.145,
     "rectangles_touched": 90,

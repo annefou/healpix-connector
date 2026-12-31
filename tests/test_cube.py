@@ -37,7 +37,7 @@ def at_square(east, north, **more):
 def test_coarser_cells_match_counting_the_records_directly(many):
     c = cube.build(many)
     assert c.n_records == len(many) and c.left_out == {}
-    got = c.at_depth(9, uncertainty=False).set_index(["taxon_id", "year", "cell"])["n"]
+    got = c.at_level(9, uncertainty=False).set_index(["taxon_id", "year", "cell"])["n"]
     cells = assign_cells([r["decimalLongitude"] for r in many], [r["decimalLatitude"] for r in many], 9)
     want = pd.Series(1, index=pd.MultiIndex.from_arrays(
         [[r["taxon_id"] for r in many], [int(r["eventDate"][:4]) for r in many], cells])
@@ -57,15 +57,15 @@ def test_eea_counts_from_the_stored_cube_match_the_records(many, resolution):
 
 
 def test_a_coarse_store_does_not_convert_exactly(many):
-    """Why the default is depth 29: the same comparison fails from 6.4 km cells."""
+    """Why the default is level 29: the same comparison fails from 6.4 km cells."""
     grid = ReportingGrid.eea(10_000.0, BOX)
-    per = lambda d: cube.build(many, depth=d).on_grid(grid, uncertainty=False).groupby("square")["n"].sum()
+    per = lambda d: cube.build(many, level=d).on_grid(grid, uncertainty=False).groupby("square")["n"].sum()
     assert per(10).sub(per(29), fill_value=0).abs().sum() > 0.1 * len(many)
 
 
 def test_the_range_brackets_the_count_on_both_grids(many):
     c = cube.build(many)
-    for t in (c.at_depth(8), c.on_grid(ReportingGrid.eea(10_000.0, (-14, 46, -2, 54)))):
+    for t in (c.at_level(8), c.on_grid(ReportingGrid.eea(10_000.0, (-14, 46, -2, 54)))):
         assert (t["n_certain"] <= t["n"]).all() and (t["n"] <= t["n_possible"]).all()
         assert (t["n_certain"] + t["n_unknown"] <= t["n"]).all()
         assert t["n"].sum() == len(many)
@@ -123,7 +123,7 @@ def test_an_absence_is_never_counted_as_a_record(status, kept):
 
 
 def test_group_counts_every_taxon_of_the_cell_and_year():
-    t = cube.build([rec(taxon=1), rec(taxon=1), rec(taxon=2), rec(taxon=2, date="2020")]).at_depth(10)
+    t = cube.build([rec(taxon=1), rec(taxon=1), rec(taxon=2), rec(taxon=2, date="2020")]).at_level(10)
     assert t.set_index(["taxon_id", "year"])["n_group"].to_dict() == {(1, 2019): 3, (2, 2019): 3, (2, 2020): 1}
 
 
@@ -135,18 +135,18 @@ def test_two_repositories_are_refused():
 def test_a_range_too_large_to_list_is_refused():
     c = cube.build([rec(unc=300_000.0)])
     with pytest.raises(ValueError, match="max_uncertainty_m"):
-        c.at_depth(20)
-    assert c.at_depth(20, uncertainty=False)["n"].sum() == 1
+        c.at_level(20)
+    assert c.at_level(20, uncertainty=False)["n"].sum() == 1
 
 
 def test_a_cube_cannot_be_refined():
     with pytest.raises(ValueError, match="children"):
-        cube.build([rec()], depth=10).at_depth(11)
+        cube.build([rec()], level=10).at_level(11)
 
 
 def test_an_empty_request_gives_an_empty_cube():
     c = cube.build([])
-    assert c.n_records == 0 and len(c.at_depth(8)) == 0
+    assert c.n_records == 0 and len(c.at_level(8)) == 0
     assert len(c.on_grid(ReportingGrid.eea(10_000.0, BOX))) == 0
 
 
@@ -198,7 +198,7 @@ def test_types_of_record_can_be_left_out():
     assert c.n_records == 5 and c.left_out == {}  # the original is unchanged
     # the same as never reading them
     same = cube.build([records[0], records[4]])
-    assert kept.at_depth(10).equals(same.at_depth(10))
+    assert kept.at_level(10).equals(same.at_level(10))
     assert c.select(only=["HumanObservation", "NotStated"]).table.equals(kept.table)
 
 

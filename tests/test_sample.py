@@ -21,7 +21,7 @@ def source(tmp_path_factory):
 
 
 def test_open_source_reads_grid_and_period(source):
-    assert source.depth == 8 and source.variable == "bio1"
+    assert source.level == 8 and source.variable == "bio1"
     assert source.valid_time == "climatology"
     assert source.period == ("1981-01-01", "2010-12-31")
     assert source.doi == "10.16904/envidat.228"
@@ -42,13 +42,13 @@ def test_finer_request_inherits_the_coarser_value_and_says_so(source):
     at8 = S.sample_cells(source, cell8, 8)["value"][0]
     at9 = S.sample_cells(source, cells9, 9)
     assert at9["value"][0] == pytest.approx(at8)
-    assert at9["support"]["how"] == "inherited from depth 8"
+    assert at9["support"]["how"] == "inherited from level 8"
 
 
 def test_coarser_request_aggregates_children_and_says_so(source):
     cell7 = assign_cells([-3.7], [40.4], 7)
     got = S.sample_cells(source, cell7, 7)
-    assert got["support"]["how"] == "aggregated from depth 8"
+    assert got["support"]["how"] == "aggregated from level 8"
     kids = np.asarray(cell7, dtype=np.uint64)[0] * 4 + np.arange(4, dtype=np.uint64)
     child_vals = S.sample_cells(source, kids, 8)["value"]
     assert got["value"][0] == pytest.approx(np.nanmean(child_vals))
@@ -94,13 +94,13 @@ def test_record_sampling_reports_positional_spread_only_across_its_footprint(sou
     assert out[1]["positional_spread"] == pytest.approx(gap / 2)
     assert out[0]["time_status"].startswith("outside") and out[1]["time_status"].startswith("inside")
     assert out[2]["positional_known"] is False and out[2]["time_status"] == "record date unknown"
-    assert out[0]["source_std"] >= 0 and out[0]["support"]["depth"] == 8
+    assert out[0]["source_std"] >= 0 and out[0]["support"]["level"] == 8
 
 
 def test_provenance_carries_what_a_citation_needs(source):
     p = S.provenance(source, 8)
     assert p["dataset_doi"] == "10.16904/envidat.228" and p["license"] == "CC0-1.0"
-    assert p["period"] == ["1981-01-01", "2010-12-31"] and p["sampled_at_depth"] == 8
+    assert p["period"] == ["1981-01-01", "2010-12-31"] and p["sampled_at_level"] == 8
     assert "binning" in p["resampling_method"]
 
 

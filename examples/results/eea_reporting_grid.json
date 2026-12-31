@@ -24,8 +24,8 @@
     "reference_subpixel": 4,
     "reference_build_s": 1.37
   },
-  "depths": {
-    "depth9": {
+  "levels": {
+    "level9": {
       "cell_size_m": 12734,
       "oversample_used": 1,
       "cells_in_store": 594,
@@ -45,7 +45,7 @@
       },
       "mean_coverage": 0.92
     },
-    "depth10": {
+    "level10": {
       "cell_size_m": 6367,
       "oversample_used": 2,
       "cells_in_store": 2239,
@@ -65,7 +65,7 @@
       },
       "mean_coverage": 0.922
     },
-    "depth11": {
+    "level11": {
       "cell_size_m": 3183,
       "oversample_used": 3,
       "cells_in_store": 8704,
@@ -85,7 +85,7 @@
       },
       "mean_coverage": 0.925
     },
-    "depth12": {
+    "level12": {
       "cell_size_m": 1592,
       "oversample_used": 6,
       "cells_in_store": 34374,
@@ -108,7 +108,7 @@
   },
   "point_methods": {
     "nearest": {
-      "depth": 12,
+      "level": 12,
       "cells_read": 1248,
       "operator_build_s": 0.08,
       "apply_s": 0.0012,
@@ -121,7 +121,7 @@
       }
     },
     "bilinear": {
-      "depth": 12,
+      "level": 12,
       "cells_read": 4473,
       "operator_build_s": 0.09,
       "apply_s": 0.002,

@@ -75,7 +75,7 @@ def test_without_the_range_and_without_records():
 
 def test_a_site_finer_than_the_cube_is_refused():
     with pytest.raises(ValueError, match="finer than the stored"):
-        cube.build([rec()], depth=12).in_site(SITE)
+        cube.build([rec()], level=12).in_site(SITE)
 
 
 def test_a_circle_much_larger_than_the_site_is_not_drawn():
@@ -98,8 +98,8 @@ def test_distance_to_cells_is_the_geodesic_distance():
     from healpix_connector.cells import distance_to_cells_m
 
     cells = SITE.cell_ids[:200]
-    x, y = nested.healpix_to_lonlat(cells, np.uint8(SITE.depth), ellipsoid="WGS84")
+    x, y = nested.healpix_to_lonlat(cells, np.uint8(SITE.level), ellipsoid="WGS84")
     geod = pyproj.Geod(ellps="WGS84")
     lon, lat = np.array([9.0, 9.4, 10.0, 9.0]), np.array([47.6, 47.7, 48.3, 47.6])
     truth = [geod.inv(np.full(len(x), a), np.full(len(x), b), x, y)[2].min() for a, b in zip(lon, lat)]
-    assert np.allclose(distance_to_cells_m(lon, lat, cells, SITE.depth), truth, atol=1.0)
+    assert np.allclose(distance_to_cells_m(lon, lat, cells, SITE.level), truth, atol=1.0)

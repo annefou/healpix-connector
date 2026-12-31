@@ -1,10 +1,10 @@
 {
   "provenance": {
-    "dataset": "CHELSA v2.1 bio1 on HEALPix depth 8",
+    "dataset": "CHELSA v2.1 bio1 on HEALPix level 8",
     "dataset_doi": "10.16904/envidat.228",
     "license": "CC0-1.0",
-    "source_depth": 8,
-    "sampled_at_depth": 8,
+    "source_level": 8,
+    "sampled_at_level": 8,
     "valid_time": "climatology",
     "period": [
       "1981-01-01",

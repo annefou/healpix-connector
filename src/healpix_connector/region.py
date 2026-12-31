@@ -11,9 +11,10 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from healpix_connector.conventions import ELLIPSOID
+from healpix_connector.conventions import ELLIPSOID, _was_depth
 
 
+@_was_depth
 @dataclass(frozen=True)
 class Region:
     """An area to query: a bounding box, a polygon or a set of cells.
@@ -24,7 +25,7 @@ class Region:
     kind: str  # "bbox" | "polygon" | "cells"
     bbox: tuple[float, float, float, float] | None = None  # lon_min, lat_min, lon_max, lat_max
     polygon: tuple[tuple[float, float], ...] | None = None  # (lon, lat) vertices, not closed
-    depth: int | None = None
+    level: int | None = None
     cells: np.ndarray | None = field(default=None, compare=False)
 
     @classmethod
@@ -48,12 +49,13 @@ class Region:
         return cls("polygon", polygon=tuple(v))
 
     @classmethod
-    def from_cells(cls, cell_ids, depth: int) -> "Region":
-        """A set of NESTED WGS84 cell ids, all at ``depth``."""
+    @_was_depth
+    def from_cells(cls, cell_ids, level: int) -> "Region":
+        """A set of NESTED WGS84 cell ids, all at ``level``."""
         ids = np.unique(np.asarray(cell_ids, dtype=np.uint64))
         if ids.size == 0:
             raise ValueError("empty cell set")
-        return cls("cells", depth=int(depth), cells=ids)
+        return cls("cells", level=int(level), cells=ids)
 
     # ------------------------------------------------------------------ query
     def query_bounds(self, pad_deg: float = 0.0) -> tuple[float, float, float, float]:
@@ -66,7 +68,7 @@ class Region:
         else:
             from healpix_geo import nested
 
-            lon, lat = nested.vertices(self.cells, np.uint8(self.depth), ellipsoid=ELLIPSOID)
+            lon, lat = nested.vertices(self.cells, np.uint8(self.level), ellipsoid=ELLIPSOID)
             lon = np.where(lon > 180, lon - 360, lon)
             if lon.max() - lon.min() > 180:
                 raise ValueError("cell region crosses the antimeridian; split it")
@@ -101,7 +103,7 @@ class Region:
 
         ok = np.isfinite(lon) & np.isfinite(lat)
         out = np.zeros(lon.shape, dtype=bool)
-        cells = nested.lonlat_to_healpix(lon[ok], lat[ok], np.uint8(self.depth), ellipsoid=ELLIPSOID)
+        cells = nested.lonlat_to_healpix(lon[ok], lat[ok], np.uint8(self.level), ellipsoid=ELLIPSOID)
         out[ok] = np.isin(cells, self.cells)
         return out
 

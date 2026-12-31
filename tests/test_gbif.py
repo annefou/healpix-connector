@@ -77,8 +77,8 @@ def test_search_respects_a_lower_max_records_cap():
 
 def test_to_cells_adds_cell_and_footprint():
     rec = gbif.normalise(FIX, gbif.COL_XR)
-    out = gbif.to_cells([rec], depth=8)[0]
-    assert out["depth"] == 8 and out["cell"] in out["footprint_cells"]
+    out = gbif.to_cells([rec], level=8)[0]
+    assert out["level"] == 8 and out["cell"] in out["footprint_cells"]
     assert out["footprint_known"] == (rec["coordinateUncertaintyInMeters"] is not None)
 
 

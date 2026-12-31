@@ -42,9 +42,9 @@ from healpix_connector.sources.geotiff import read_window
 # level. Nothing in this library is needed for it.
 
 # %%
-cell = np.uint64(218804)          # a depth 8 cell, from tutorial 01
+cell = np.uint64(218804)          # a level 8 cell, from tutorial 01
 for levels in range(4):
-    print(f"depth {8 - levels}: {int(cell >> np.uint64(2 * levels))}")
+    print(f"level {8 - levels}: {int(cell >> np.uint64(2 * levels))}")
 
 # %% [markdown]
 # The children of a cell are exactly the four ids that shift down to it, and
@@ -84,32 +84,32 @@ print(f"source {window.values.shape} at {window.res_deg:.6f} deg "
 
 # %%
 OVERSAMPLE = needed_oversample(FINE, window.res_deg, lat=50.0)
-print(f"depth {FINE}: cell {cell_size_m(FINE):,.0f} m vs pixel "
+print(f"level {FINE}: cell {cell_size_m(FINE):,.0f} m vs pixel "
       f"~{window.res_deg * 111_320:,.0f} m -> oversample {OVERSAMPLE}")
 
 fine = bin_to_cells(window.values, window.lon, window.lat, FINE,
                     window.res_deg, oversample=OVERSAMPLE)
-print(f"{fine.cell_ids.size:,} cells at depth {FINE}")
+print(f"{fine.cell_ids.size:,} cells at level {FINE}")
 
 # %% [markdown]
 # ## 3. Is the roll-up exact?
 #
-# Compare coarsening the depth-11 store against binning the source directly at
-# each coarser depth. To isolate the hierarchy, both sides must see the **same
+# Compare coarsening the level-11 store against binning the source directly at
+# each coarser level. To isolate the hierarchy, both sides must see the **same
 # samples** -- so the direct binning uses the same oversample, not its own.
 
 # %%
-print(f"{'depth':>6} {'cells':>8} {'max |diff| mean':>17} {'max |diff| std':>16}")
-for depth in (10, 9, 8, 7):
-    rolled = coarsen(fine, depth)
-    direct = bin_to_cells(window.values, window.lon, window.lat, depth,
+print(f"{'level':>6} {'cells':>8} {'max |diff| mean':>17} {'max |diff| std':>16}")
+for level in (10, 9, 8, 7):
+    rolled = coarsen(fine, level)
+    direct = bin_to_cells(window.values, window.lon, window.lat, level,
                           window.res_deg, oversample=OVERSAMPLE)
     shared = np.intersect1d(rolled.cell_ids, direct.cell_ids)
     a = rolled.mean[np.searchsorted(rolled.cell_ids, shared)]
     b = direct.mean[np.searchsorted(direct.cell_ids, shared)]
     sa = rolled.std[np.searchsorted(rolled.cell_ids, shared)]
     sb = direct.std[np.searchsorted(direct.cell_ids, shared)]
-    print(f"{depth:>6} {rolled.cell_ids.size:>8,} "
+    print(f"{level:>6} {rolled.cell_ids.size:>8,} "
           f"{np.max(np.abs(a - b)):>17.2e} {np.max(np.abs(sa - sb)):>16.2e}")
 
 # %% [markdown]
@@ -128,7 +128,7 @@ for depth in (10, 9, 8, 7):
 # %% [markdown]
 # ### What that looks like
 #
-# The same field, rolled up from the one depth-11 store. Nothing is re-read and
+# The same field, rolled up from the one level-11 store. Nothing is re-read and
 # nothing is re-projected between these panels: each is a bit shift of the one
 # before it.
 
@@ -148,12 +148,12 @@ fig, axes = plt.subplots(2, 2, figsize=(11, 9),
 vmin = float(np.nanmin(fine.mean))
 vmax = float(np.nanmax(fine.mean))
 
-for ax, depth in zip(axes.ravel(), levels):
-    store = stores[depth]
+for ax, level in zip(axes.ravel(), levels):
+    store = stores[level]
     basemap(ax=ax, extent=[-11.3, -4.7, 47.7, 52.3],
-            title=f"depth {depth}: {store.cell_ids.size:,} cells, "
-                  f"{cell_size_m(depth) / 1000:.1f} km")
-    draw_cells(ax, store.cell_ids, depth, values=store.mean,
+            title=f"level {level}: {store.cell_ids.size:,} cells, "
+                  f"{cell_size_m(level) / 1000:.1f} km")
+    draw_cells(ax, store.cell_ids, level, values=store.mean,
                cmap="RdYlBu_r", vmin=vmin, vmax=vmax)
 
 fig.suptitle("Max temperature of the warmest month, one store rolled up by bit shift")
@@ -170,20 +170,20 @@ plt.show()
 # ## 4. The first easy mistake: changing the lattice too
 #
 # That comparison held the sampling fixed on purpose. If you instead let each
-# depth choose its own oversample, which is what a user following the library's
-# advice at each depth separately would get, the answers stop matching:
+# level choose its own oversample, which is what a user following the library's
+# advice at each level separately would get, the answers stop matching:
 
 # %%
-print(f"{'depth':>6} {'its own oversample':>20} {'max |diff| mean':>17}")
-for depth in (10, 9, 8, 7):
-    rolled = coarsen(fine, depth)
-    own = needed_oversample(depth, window.res_deg, lat=50.0)
-    direct = bin_to_cells(window.values, window.lon, window.lat, depth,
+print(f"{'level':>6} {'its own oversample':>20} {'max |diff| mean':>17}")
+for level in (10, 9, 8, 7):
+    rolled = coarsen(fine, level)
+    own = needed_oversample(level, window.res_deg, lat=50.0)
+    direct = bin_to_cells(window.values, window.lon, window.lat, level,
                           window.res_deg, oversample=own)
     shared = np.intersect1d(rolled.cell_ids, direct.cell_ids)
     a = rolled.mean[np.searchsorted(rolled.cell_ids, shared)]
     b = direct.mean[np.searchsorted(direct.cell_ids, shared)]
-    print(f"{depth:>6} {own:>20} {np.max(np.abs(a - b)):>17.2e}")
+    print(f"{level:>6} {own:>20} {np.max(np.abs(a - b)):>17.2e}")
 
 # %% [markdown]
 # About $10^{-2}$ degrees: eleven orders of magnitude worse, and nothing warns
@@ -203,12 +203,12 @@ for depth in (10, 9, 8, 7):
 # reasonable -- and the answer is simply wrong:
 
 # %%
-DEPTH = 9
-rolled = coarsen(fine, DEPTH)
-direct = bin_to_cells(window.values, window.lon, window.lat, DEPTH,
+LEVEL = 9
+rolled = coarsen(fine, LEVEL)
+direct = bin_to_cells(window.values, window.lon, window.lat, LEVEL,
                       window.res_deg, oversample=OVERSAMPLE)
 
-parents = fine.cell_ids >> np.uint64(2 * (FINE - DEPTH))
+parents = fine.cell_ids >> np.uint64(2 * (FINE - LEVEL))
 ids, inverse = np.unique(parents, return_inverse=True)
 total = np.zeros(ids.size)
 n = np.zeros(ids.size)
@@ -234,7 +234,7 @@ error = np.abs(u - b)
 
 ax = basemap(extent=[-11.3, -4.7, 47.7, 52.3],
              title="error from unweighted averaging")
-draw_cells(ax, shared, DEPTH, values=error, cmap="inferno_r",
+draw_cells(ax, shared, LEVEL, values=error, cmap="inferno_r",
            label="|difference| (degC)")
 plt.show()
 
@@ -253,18 +253,18 @@ plt.show()
 # ## 6. What it costs
 
 # %%
-print(f"{'depth':>6} {'coarsen':>10} {'rebuild':>10} {'cheaper by':>12}")
-for depth in (10, 9, 8, 7):
+print(f"{'level':>6} {'coarsen':>10} {'rebuild':>10} {'cheaper by':>12}")
+for level in (10, 9, 8, 7):
     t0 = time.perf_counter()
-    coarsen(fine, depth)
+    coarsen(fine, level)
     t_roll = time.perf_counter() - t0
 
     t0 = time.perf_counter()
-    bin_to_cells(window.values, window.lon, window.lat, depth,
+    bin_to_cells(window.values, window.lon, window.lat, level,
                  window.res_deg, oversample=OVERSAMPLE)
     t_build = time.perf_counter() - t0
 
-    print(f"{depth:>6} {t_roll:>9.4f}s {t_build:>9.3f}s {t_build / t_roll:>11.0f}x")
+    print(f"{level:>6} {t_roll:>9.4f}s {t_build:>9.3f}s {t_build / t_roll:>11.0f}x")
 
 # %% [markdown]
 # And that is against rebuilding from a source already in memory. Against

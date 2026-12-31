@@ -66,7 +66,7 @@ SEAS = [-13.4, 5.4, 48.6, 61.4]
 
 # %%
 twin = open_source("extracts/climate-dt-sea-temperature.zarr", "sea_temperature")
-cells, LEVEL = twin.cell_ids, twin.depth
+cells, LEVEL = twin.cell_ids, twin.level
 past = twin.lookup("sea_temperature", cells, steps=0)
 future = twin.lookup("sea_temperature", cells, steps=1)
 
@@ -128,7 +128,7 @@ CUBE = ("https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans
 SPECIES = {"Phocoena phocoena": "Harbour porpoise", "Balaenoptera acutorostrata": "Minke whale",
            "Grampus griseus": "Risso's dolphin"}
 
-counts = cube_files.read(CUBE).select(without="MachineObservation").at_depth(LEVEL, uncertainty=False)
+counts = cube_files.read(CUBE).select(without="MachineObservation").at_level(LEVEL, uncertainty=False)
 counts = counts[counts["year"].between(1990, 2014) & counts["taxon_name"].isin(SPECIES)]
 records = counts.groupby(["cell", "taxon_name"])["n"].sum().unstack(fill_value=0)
 

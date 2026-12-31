@@ -115,7 +115,7 @@ def validate_against_service(limit=6000):
     }
 
 
-def serve_a_store(depth=9):
+def serve_a_store(level=9):
     """A HEALPix store delivered onto rectangles, joined by name."""
     # a field with a real latitude gradient, over a North Sea box
     bbox = (-2.0, 54.0, 6.0, 58.0)
@@ -124,7 +124,7 @@ def serve_a_store(depth=9):
     lat = np.arange(bbox[3], bbox[1], -res)
     values = np.tile(((lat[:, None] - 54.0) * 2.0), (1, lon.size))
 
-    stats = bin_to_cells(values, lon, lat, depth, res, oversample=4)
+    stats = bin_to_cells(values, lon, lat, level, res, oversample=4)
     names, mean, coverage = ices.aggregate(stats)
 
     # the reference: the same field averaged over each rectangle's own box
@@ -137,9 +137,9 @@ def serve_a_store(depth=9):
             continue              # only rectangles wholly inside the data
         errors.append(abs(m - ((s + nn) / 2 - 54.0) * 2.0))
     return {
-        "depth": depth,
+        "level": level,
         "cells": int(stats.cell_ids.size),
-        "cell_area_km2": round(cell_area_m2(depth) / 1e6, 3),
+        "cell_area_km2": round(cell_area_m2(level) / 1e6, 3),
         "rectangles_touched": len(names),
         "rectangles_fully_inside": len(errors),
         "mean_abs_error": round(float(np.mean(errors)), 6) if errors else None,
@@ -173,7 +173,7 @@ def main():
           f"and understates by up to {bias['worst_understatement_pct']:.1f}%")
 
     served = serve_a_store()
-    print(f"\na HEALPix store at depth {served['depth']} "
+    print(f"\na HEALPix store at level {served['level']} "
           f"({served['cell_area_km2']} km2 cells) served onto rectangles:")
     print(f"  {served['cells']} cells -> {served['rectangles_touched']} rectangles, "
           f"{served['rectangles_fully_inside']} wholly inside the data")

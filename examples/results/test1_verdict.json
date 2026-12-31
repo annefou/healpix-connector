@@ -1,6 +1,6 @@
 {
   "question": "Does declaring spatial support change the study's verdict?",
-  "study": "annefou/sdm-hotspot-spatial-effort (museum strategy, nside 256 = depth 8)",
+  "study": "annefou/sdm-hotspot-spatial-effort (museum strategy, nside 256 = level 8)",
   "what_changed": "only the covariates: CHELSA sampled at each cell's centre pixel (study) vs the area-weighted mean over the whole cell (healpix-connector). Same records, same cells, same model, same seed.",
   "determinism": "the analysis is seeded; repeating the baseline reproduced 96.67 / 97.24 exactly, so the differences below are attributable to the covariates",
   "reference_range_pct": [
@@ -85,7 +85,7 @@
   },
   "caveats": [
     "museum strategy only; the all-observations download is 7 GB and was not run",
-    "one depth (nside 256); the study's full ladder was not rerun",
+    "one level (nside 256); the study's full ladder was not rerun",
     "our baseline gives 96.67 where the study published 97.24, a reproduction difference of 0.57 pp from data vintage and environment, of the same size as the effect measured here"
   ]
 }

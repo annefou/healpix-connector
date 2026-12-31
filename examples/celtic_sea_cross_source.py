@@ -14,7 +14,7 @@ points, the points never become a raster, and neither is warped into EPSG:3035.
 They meet because a cell id *is* a position, so the join is an exact integer
 match - no nearest neighbour, no distance tolerance, no interpolation.
 
-The climate store is built once at depth 13 and rolled up to the working depth by
+The climate store is built once at level 13 and rolled up to the working level by
 ``binning.coarsen``, i.e. by bit shift, so the predictor and the occurrences are
 on the same cells by construction rather than by a reprojection that happens to
 agree.
@@ -34,7 +34,7 @@ Two things this reports that a cube cannot:
     uncertainty.
 
 Counts per cell are a density without correction, because the cells are equal
-area - 40.536 km2 at depth 10, everywhere. On a lon/lat grid the same count means
+area - 40.536 km2 at level 10, everywhere. On a lon/lat grid the same count means
 a different thing at every latitude (see examples/grid_area_errors.py).
 
 Caveat, stated rather than buried: bio5 is *mean daily maximum air temperature*,
@@ -64,7 +64,7 @@ from healpix_connector.sources.geotiff import read_window
 from bmd_celtic_sea_grids import BBOX, BIO, needed_oversample
 from hierarchy_exactness import FINEST
 
-DEPTH = 11                      # 3.2 km cells: a sensible unit for occurrence density
+LEVEL = 11                      # 3.2 km cells: a sensible unit for occurrence density
 YEAR = {"startdate": "2020-01-01", "enddate": "2020-12-31"}
 OUT = Path(__file__).parent / "results"
 
@@ -73,9 +73,9 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     region = Region.from_bbox(*BBOX)
     report = {"question": "do three sources with three geometries meet on one index?",
-              "region": {"bbox": list(BBOX), "depth": DEPTH,
-                         "cell_size_m": round(cell_size_m(DEPTH)),
-                         "cell_area_km2": round(cell_area_m2(DEPTH) / 1e6, 4)}}
+              "region": {"bbox": list(BBOX), "level": LEVEL,
+                         "cell_size_m": round(cell_size_m(LEVEL)),
+                         "cell_area_km2": round(cell_area_m2(LEVEL) / 1e6, 4)}}
 
     # ---------------------------------------------------- 1. the occurrences
     counts = obis.statistics(region, filters=YEAR)
@@ -83,7 +83,7 @@ def main():
           f"{counts['species']} species, {counts['datasets']} datasets")
     t0 = time.perf_counter()
     res = obis.search(region, filters=YEAR)
-    rows = obis.to_cells(res.records, DEPTH)
+    rows = obis.to_cells(res.records, LEVEL)
     print(f"  {len(rows):,} kept in the region in {time.perf_counter()-t0:.0f} s, "
           f"on {len({r['cell'] for r in rows}):,} cells")
 
@@ -109,19 +109,19 @@ def main():
     win = read_window(chelsa.url(BIO), BBOX)
     s = needed_oversample(FINEST, win.res_deg, (BBOX[1] + BBOX[3]) / 2)
     fine = bin_to_cells(win.values, win.lon, win.lat, FINEST, win.res_deg, oversample=s)
-    stats = coarsen(fine, DEPTH)
+    stats = coarsen(fine, LEVEL)
     ds = chelsa.to_dataset(stats, BIO)
     src = from_dataset(ds, f"bio{BIO}")
-    print(f"CHELSA bio{BIO}: depth {FINEST} store ({fine.cell_ids.size:,} cells) rolled up "
-          f"to depth {DEPTH} ({stats.cell_ids.size:,} cells)")
+    print(f"CHELSA bio{BIO}: level {FINEST} store ({fine.cell_ids.size:,} cells) rolled up "
+          f"to level {LEVEL} ({stats.cell_ids.size:,} cells)")
     report["predictor"] = {"dataset": f"CHELSA v2.1 bio{BIO}", "units": chelsa.BIO[BIO][1],
                            "long_name": chelsa.BIO[BIO][2],
-                           "built_at_depth": FINEST, "rolled_up_to_depth": DEPTH,
-                           "provenance": provenance(src, DEPTH)}
+                           "built_at_level": FINEST, "rolled_up_to_level": LEVEL,
+                           "provenance": provenance(src, LEVEL)}
 
     # ------------------------------------------- 3. the join, by integer cell id
     t0 = time.perf_counter()
-    joined = sample_records(rows, src, DEPTH)
+    joined = sample_records(rows, src, LEVEL)
     join_s = time.perf_counter() - t0
     got = [r for r in joined if r.get("value") is not None and np.isfinite(r["value"])]
     print(f"joined {len(joined):,} records to the predictor in {join_s:.1f} s: "
@@ -143,7 +143,7 @@ def main():
     n_rec = np.array([per_cell[int(c)]["records"] for c in cells], dtype=float)
     richness = np.array([len(per_cell[int(c)]["species"]) for c in cells], dtype=float)
     predictor = np.array([per_cell[int(c)]["value"] for c in cells], dtype=float)
-    area_km2 = cell_area_m2(DEPTH) / 1e6
+    area_km2 = cell_area_m2(LEVEL) / 1e6
     density = n_rec / area_km2
 
     ok = np.isfinite(predictor) & (richness > 0)
@@ -170,7 +170,7 @@ def main():
 
     # ------------------------------------------------ 5. delivered on the EEA grid
     grid = ReportingGrid.eea(10_000.0, BBOX)
-    op = build_operator(grid, DEPTH, samples_per_axis=10)
+    op = build_operator(grid, LEVEL, samples_per_axis=10)
     out = {}
     for name, values in (("richness", richness), ("density_per_km2", density)):
         mean, coverage = op.apply(values, cells)

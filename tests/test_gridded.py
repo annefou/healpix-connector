@@ -30,7 +30,7 @@ def test_support_is_the_source_box_and_is_declared_when_wider_than_the_cell():
     got = sample_cells_from_grid(values, lon, lat, cells, 8, RES)
     assert got.support_m > 15_000
     assert "support is the source box" in got.method or "grid box containing" in got.method
-    # At depth 10 (~6 km) the source box is far wider than the cell: it must say so.
+    # At level 10 (~6 km) the source box is far wider than the cell: it must say so.
     deep = sample_cells_from_grid(values, lon, lat, assign_cells([-3.7], [40.4], 10), 10, RES)
     assert "wider than the cell" in deep.method
 

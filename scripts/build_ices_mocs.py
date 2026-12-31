@@ -7,7 +7,7 @@ Why MOCs rather than the polygons. These units are legal text, not a formula --
 `27.3.d.27` cannot be derived from coordinates the way a statistical rectangle
 can -- so something has to be stored. The polygons are far too big for that: one
 ecoregion (Greenland Sea) is 7.3 MB, 2152 rings and 178,098 points, because it
-traces every fjord. The same boundary as a depth-10 cell set is a few kilobytes,
+traces every fjord. The same boundary as a level-10 cell set is a few kilobytes,
 and once it is a cell set it stops being geometry: membership is an integer test,
 and union, intersection and difference all compose. That is the argument
 `sites.py` already makes; this applies it.
@@ -93,7 +93,7 @@ def fetch_feature(layer: str, oid_field: str, oid: int, cache: Path) -> dict:
     return d
 
 
-def rows_for(layer: str, depth: int, cache: Path):
+def rows_for(layer: str, level: int, cache: Path):
     """``(ranges, summary)``: the MOC ranges, and one row per unit for checking."""
     rows, summary = [], []
     cfg = LAYERS[layer]
@@ -115,7 +115,7 @@ def rows_for(layer: str, depth: int, cache: Path):
             continue
 
         # from_geojson wants lon/lat WGS84, which is what outSR=4326 gives.
-        site = sites.from_geojson(fc, depth, id_field=cfg["code"], name_field=cfg["name"])[0]
+        site = sites.from_geojson(fc, level, id_field=cfg["code"], name_field=cfg["name"])[0]
         lo, hi = site.area_bounds_km2()
         published = props.get(cfg["published_area"]) if cfg["published_area"] else None
 
@@ -124,7 +124,7 @@ def rows_for(layer: str, depth: int, cache: Path):
                             ("centre", site.centre)):
             if cells.size == 0:
                 continue
-            moc = RangeMOCIndex.from_cell_ids(np.uint8(depth), np.asarray(cells, dtype="uint64"))
+            moc = RangeMOCIndex.from_cell_ids(np.uint8(level), np.asarray(cells, dtype="uint64"))
             for start, end in np.asarray(moc.ranges()).reshape(-1, 2):
                 rows.append({"code": code, "kind": kind,
                              "start": int(start), "end": int(end)})
@@ -143,19 +143,19 @@ def rows_for(layer: str, depth: int, cache: Path):
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--layer", choices=sorted(LAYERS), required=True)
-    p.add_argument("--depth", type=int, default=10)
+    p.add_argument("--level", type=int, default=10)
     p.add_argument("--out", type=Path, default=None)
     p.add_argument("--cache", type=Path,
                    default=Path(tempfile.gettempdir()) / "ices-geojson")
     a = p.parse_args()
 
     a.cache.mkdir(parents=True, exist_ok=True)
-    out = a.out or Path("src/healpix_connector/data") / f"{a.layer.lower()}_d{a.depth}.csv.gz"
+    out = a.out or Path("src/healpix_connector/data") / f"{a.layer.lower()}_d{a.level}.csv.gz"
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    rows, summary = rows_for(a.layer, a.depth, a.cache)
+    rows, summary = rows_for(a.layer, a.level, a.cache)
     with gzip.open(out, "wt", newline="") as fh:
-        fh.write(f"# {a.layer} at depth {a.depth}, from {BASE}/{a.layer}\n")
+        fh.write(f"# {a.layer} at level {a.level}, from {BASE}/{a.layer}\n")
         fh.write(f"# retrieved {time.strftime('%Y-%m-%d')}; "
                  f"built by scripts/build_ices_mocs.py; ICES data policy CC-BY-4.0\n")
         fh.write("code,kind,start,end\n")
@@ -166,7 +166,7 @@ def main() -> int:
     # than asserted. Committed next to the MOCs and read by the test suite.
     check = out.with_name(out.name.replace(".csv.gz", "_areas.csv"))
     with check.open("w", newline="") as fh:
-        fh.write(f"# bounded area per unit at depth {a.depth}, against ICES's published figure\n")
+        fh.write(f"# bounded area per unit at level {a.level}, against ICES's published figure\n")
         fh.write("code,n_cells,lower_km2,upper_km2,published_km2\n")
         for r in summary:
             fh.write(f"{r['code']},{r['n_cells']},{r['lower_km2']:.1f},"

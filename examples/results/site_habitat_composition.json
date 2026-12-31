@@ -4,7 +4,7 @@
     "sites": "synthetic",
     "blocked": "every public route to Natura 2000 and EUNIS was unreachable; see this script's docstring"
   },
-  "depth": 10,
+  "level": 10,
   "cell_area_km2": 40.5364,
   "sites": {
     "XX0000001": {
@@ -21,7 +21,7 @@
         "Grassland": 0.046981
       },
       "composition_from_rollup_max_abs_diff": 2.498e-16,
-      "area_bracket_by_depth": {
+      "area_bracket_by_level": {
         "8": {
           "lower_km2": 0.0,
           "upper_km2": 9080.148,

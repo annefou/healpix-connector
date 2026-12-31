@@ -119,7 +119,7 @@ def period(first, last):
 shares, diversity, records = [], [], []
 for first, last in PERIODS:
     part = period(first, last)
-    t = part.at_depth(LEVEL, uncertainty=False)
+    t = part.at_level(LEVEL, uncertainty=False)
     t["species"] = t["taxon_name"].map(species_name)
     t = t[t["species"].notna()]
     per_species = t.pivot_table(index="cell", columns="species", values="n", aggfunc="sum", fill_value=0)

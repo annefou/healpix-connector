@@ -40,7 +40,7 @@ def made():
 
 def write(folder, c=None, **more):
     return cube_files.write(c or made(), folder, **{**dict(
-        name="demo", version="1", title="Demo", description="A demo.", recipe={"depth": 29},
+        name="demo", version="1", title="Demo", description="A demo.", recipe={"level": 29},
         datasets=datasets(), creator={"name": "A Person", "orcid": "https://orcid.org/0000-0000-0000-0000"},
         started="2026-12-29T10:00:00+01:00", ended="2026-12-29T10:01:00+01:00"), **more})
 
@@ -70,8 +70,8 @@ def test_a_cube_comes_back_as_it_was_written(tmp_path):
     c = made()
     back = cube_files.read(write(tmp_path / "x", c))
     pd.testing.assert_frame_equal(back.table, c.table, check_dtype=False)
-    assert (back.depth, back.taxa, back.left_out) == (c.depth, c.taxa, c.left_out)
-    pd.testing.assert_frame_equal(back.at_depth(8), c.at_depth(8), check_dtype=False)
+    assert (back.level, back.taxa, back.left_out) == (c.level, c.taxa, c.left_out)
+    pd.testing.assert_frame_equal(back.at_level(8), c.at_level(8), check_dtype=False)
 
 
 def test_the_types_of_record_are_written_and_read(tmp_path):
@@ -91,11 +91,11 @@ def test_a_cube_written_before_types_were_kept_still_works(tmp_path):
     import zarr
 
     c = made()
-    old = cube.Cube(c.depth, c.table.drop(columns="record_type"), c.taxa, c.left_out, c.provenance)
+    old = cube.Cube(c.level, c.table.drop(columns="record_type"), c.taxa, c.left_out, c.provenance)
     folder = write(tmp_path / "x", old)
     assert "record_type" not in zarr.open_group(folder / "cube.zarr", mode="r")["rows"]
     back = cube_files.read(folder)
-    pd.testing.assert_frame_equal(back.at_depth(8), c.at_depth(8), check_dtype=False)
+    pd.testing.assert_frame_equal(back.at_level(8), c.at_level(8), check_dtype=False)
     with pytest.raises(ValueError, match="build it again"):
         back.select(without="MachineObservation")
 
@@ -158,7 +158,7 @@ def test_the_store_is_zarr_v3_and_the_array_holds_the_same_records(tmp_path):
     assert {json.loads(p.read_text())["zarr_format"] for p in folder.rglob("zarr.json")} == {3}
     ds = xr.open_zarr(folder / "cube.zarr", group="counts/10", consolidated=True)
     assert ds["records"].dims == ("taxon", "time", "cells") and ds.attrs["dggs"]["refinement_level"] == 10
-    d = c.at_depth(10)
+    d = c.at_level(10)
     names = ds["taxon"].attrs["taxon_ids"]
     for name, col in (("records", "n"), ("records_certain", "n_certain"), ("records_possible", "n_possible")):
         assert int(ds[name].sum()) == d[col].sum()
@@ -212,8 +212,8 @@ def test_the_counts_can_be_sampled_like_any_other_source(tmp_path):
 
     c = made()
     src = sample.open_source(write(tmp_path / "x", c) / "cube.zarr", "records_total", group="counts/10")
-    d = c.at_depth(10)
-    assert src.depth == 10 and np.nansum(src.lookup("records_total", d["cell"].unique())) == c.n_records
+    d = c.at_level(10)
+    assert src.level == 10 and np.nansum(src.lookup("records_total", d["cell"].unique())) == c.n_records
 
 
 def test_checksums_list_every_file(tmp_path):

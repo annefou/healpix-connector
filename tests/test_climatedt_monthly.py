@@ -31,15 +31,15 @@ def _meta(**kw):
 def test_a_message_for_another_parameter_is_refused():
     """The server answered mx2t24 with avg_snswrfcs (235051) on 2026-10-23."""
     with pytest.raises(ValueError, match="asked for avg_2t"):
-        m.check_message(_meta(paramId=235051, shortName="avg_snswrfcs"), param="avg_2t", year=2030, depth=10)
+        m.check_message(_meta(paramId=235051, shortName="avg_snswrfcs"), param="avg_2t", year=2030, level=10)
 
 
 def test_grid_and_year_are_checked():
-    assert m.check_message(_meta(), param="avg_2t", year=2030, depth=10) == 7
+    assert m.check_message(_meta(), param="avg_2t", year=2030, level=10) == 7
     with pytest.raises(ValueError):
-        m.check_message(_meta(Nside=128), param="avg_2t", year=2030, depth=10)
+        m.check_message(_meta(Nside=128), param="avg_2t", year=2030, level=10)
     with pytest.raises(ValueError):
-        m.check_message(_meta(dataDate=20290701), param="avg_2t", year=2030, depth=10)
+        m.check_message(_meta(dataDate=20290701), param="avg_2t", year=2030, level=10)
 
 
 def test_service_facts_come_from_the_data_file_and_can_be_replaced():

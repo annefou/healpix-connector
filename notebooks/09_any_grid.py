@@ -57,7 +57,7 @@ CUBE = ("https://data.grid4earth.eu/trials/annefou-2026-12-30-european-cetaceans
         "cubes/european-seas-cetaceans-since-1980/2026-12-30-5")
 
 cube = cube_files.read(CUBE)
-lon, lat = nested.healpix_to_lonlat(cube.table["cell"].to_numpy(np.uint64), np.uint8(cube.depth), ellipsoid="WGS84")
+lon, lat = nested.healpix_to_lonlat(cube.table["cell"].to_numpy(np.uint64), np.uint8(cube.level), ellipsoid="WGS84")
 lon, lat = wrap180(lon), np.asarray(lat)
 print(f"one store: {cube.n_records:,} records of whales, dolphins and porpoises")
 
@@ -178,7 +178,7 @@ for name, grid in TIMED.items():
     runs = []
     for _ in range(3):
         start = time.perf_counter()
-        result = cube.at_depth(10, uncertainty=False) if grid is None else cube.on_grid(grid, uncertainty=False)
+        result = cube.at_level(10, uncertainty=False) if grid is None else cube.on_grid(grid, uncertainty=False)
         runs.append(time.perf_counter() - start)
     seconds[name] = min(runs)
     assert result["n"].sum() == cube.n_records

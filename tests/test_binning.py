@@ -19,7 +19,7 @@ def interior(stats, lon0, lon1, lat0, lat1, margin=0.5):
     """Cells whose centre is well inside the grid, so they are fully covered."""
     from healpix_geo import nested
 
-    clon, clat = nested.healpix_to_lonlat(stats.cell_ids, np.uint8(stats.depth), ellipsoid=ELLIPSOID)
+    clon, clat = nested.healpix_to_lonlat(stats.cell_ids, np.uint8(stats.level), ellipsoid=ELLIPSOID)
     clon = np.where(clon > 180, clon - 360, clon)
     return ((clon > lon0 + margin) & (clon < lon1 - margin)
             & (clat > lat0 + margin) & (clat < lat1 - margin)), clat
@@ -28,7 +28,7 @@ def interior(stats, lon0, lon1, lat0, lat1, margin=0.5):
 def test_constant_field_has_no_spread_and_full_coverage():
     lon, lat = grid(-4, -2, 40, 42)
     vals = np.full((lat.size, lon.size), 14.0)
-    s = bin_to_cells(vals, lon, lat, depth=8, res_deg=RES)
+    s = bin_to_cells(vals, lon, lat, level=8, res_deg=RES)
     inside, _ = interior(s, -4, -2, 40, 42)
     assert inside.any()
     assert np.allclose(s.mean, 14.0)
@@ -41,7 +41,7 @@ def test_linear_field_mean_matches_cell_centre_and_spread_is_nonzero():
     lon, lat = grid(-4, -2, 40, 42)
     LAT = np.broadcast_to(lat[:, None], (lat.size, lon.size))
     vals = 20.0 - 0.5 * LAT  # 0.5 degC per degree of latitude
-    s = bin_to_cells(vals, lon, lat, depth=8, res_deg=RES)
+    s = bin_to_cells(vals, lon, lat, level=8, res_deg=RES)
     inside, clat = interior(s, -4, -2, 40, 42)
     # The area-weighted mean of a linear field is its value at the cell centroid.
     assert np.allclose(s.mean[inside], 20.0 - 0.5 * clat[inside], atol=0.01)
@@ -53,15 +53,15 @@ def test_missing_pixels_reduce_coverage():
     lon, lat = grid(-4, -2, 40, 42)
     vals = np.full((lat.size, lon.size), 1.0)
     vals[:, : lon.size // 2] = np.nan
-    s = bin_to_cells(vals, lon, lat, depth=8, res_deg=RES)
+    s = bin_to_cells(vals, lon, lat, level=8, res_deg=RES)
     assert s.pixel_count.sum() == np.isfinite(vals).sum()
     assert s.coverage.max() <= 1.02
 
 
-def test_depth_too_fine_for_binning_is_refused():
+def test_level_too_fine_for_binning_is_refused():
     with pytest.raises(ValueError, match="overlap-conservative"):
-        check_binning_valid(depth=12, res_deg=RES, lat=40.0)
-    check_binning_valid(depth=9, res_deg=RES, lat=40.0)  # ~13 km cells: fine
+        check_binning_valid(level=12, res_deg=RES, lat=40.0)
+    check_binning_valid(level=9, res_deg=RES, lat=40.0)  # ~13 km cells: fine
 
 
 # ---------------------------------------------------------------- oversampling
@@ -70,25 +70,25 @@ def test_depth_too_fine_for_binning_is_refused():
 def test_oversample_one_is_the_default_behaviour():
     lon, lat = grid(-4, -3, 40, 41)
     vals = np.random.default_rng(0).normal(size=(lat.size, lon.size))
-    a = bin_to_cells(vals, lon, lat, depth=8, res_deg=RES)
-    b = bin_to_cells(vals, lon, lat, depth=8, res_deg=RES, oversample=1)
+    a = bin_to_cells(vals, lon, lat, level=8, res_deg=RES)
+    b = bin_to_cells(vals, lon, lat, level=8, res_deg=RES, oversample=1)
     assert np.array_equal(a.mean, b.mean)
     assert np.array_equal(a.pixel_count, b.pixel_count)
     assert a.oversample == 1
 
 
-def test_oversampling_admits_depths_the_guard_would_refuse():
-    """Depth 12 is 2 CHELSA pixels wide; a 6-fold lattice makes it 12 samples wide."""
+def test_oversampling_admits_levels_the_guard_would_refuse():
+    """Level 12 is 2 CHELSA pixels wide; a 6-fold lattice makes it 12 samples wide."""
     with pytest.raises(ValueError, match="oversample=6"):
-        check_binning_valid(depth=12, res_deg=RES, lat=40.0)
-    check_binning_valid(depth=12, res_deg=RES, lat=40.0, oversample=6)
+        check_binning_valid(level=12, res_deg=RES, lat=40.0)
+    check_binning_valid(level=12, res_deg=RES, lat=40.0, oversample=6)
 
 
 def test_oversampling_multiplies_the_sample_count():
     lon, lat = grid(-4, -3.5, 40, 40.5)
     vals = np.full((lat.size, lon.size), 3.0)
-    a = bin_to_cells(vals, lon, lat, depth=8, res_deg=RES)
-    b = bin_to_cells(vals, lon, lat, depth=8, res_deg=RES, oversample=4)
+    a = bin_to_cells(vals, lon, lat, level=8, res_deg=RES)
+    b = bin_to_cells(vals, lon, lat, level=8, res_deg=RES, oversample=4)
     assert b.oversample == 4
     assert b.pixel_count.sum() == 16 * a.pixel_count.sum()
     assert np.allclose(b.mean, 3.0)  # a constant field stays exact
@@ -97,7 +97,7 @@ def test_oversampling_multiplies_the_sample_count():
 
 def test_oversampling_is_refused_below_one():
     with pytest.raises(ValueError, match="oversample must be >= 1"):
-        check_binning_valid(depth=8, res_deg=RES, lat=40.0, oversample=0)
+        check_binning_valid(level=8, res_deg=RES, lat=40.0, oversample=0)
 
 
 def test_oversampling_conserves_the_area_weighted_total():
@@ -105,12 +105,12 @@ def test_oversampling_conserves_the_area_weighted_total():
     lon, lat = grid(-4, -3, 40, 41)
     LON, LAT = np.meshgrid(lon, lat)
     vals = 10.0 + np.sin(np.radians(LON) * 400) + np.cos(np.radians(LAT) * 400)
-    depth = 9
+    level = 9
     totals = []
     for oversample in (1, 2, 4):
-        st = bin_to_cells(vals, lon, lat, depth, RES, oversample=oversample)
+        st = bin_to_cells(vals, lon, lat, level, RES, oversample=oversample)
         # coverage * cell_area is the source area that answered the cell.
-        cell_area = 4.0 * np.pi * 6_371_007.2**2 / (12.0 * 4.0**depth)
+        cell_area = 4.0 * np.pi * 6_371_007.2**2 / (12.0 * 4.0**level)
         totals.append(float(np.sum(st.mean * st.coverage * cell_area)))
     assert np.allclose(totals, totals[0], rtol=1e-6), totals
 
@@ -119,33 +119,33 @@ def test_oversampling_fills_cells_that_centres_leave_empty():
     """Below the pixel size, centre-binning leaves gaps a lattice closes."""
     lon, lat = grid(-4, -3, 40, 41)
     vals = np.random.default_rng(0).normal(size=(lat.size, lon.size))
-    depth = 12  # ~1.6 km cells, about two CHELSA pixels wide
-    found = [bin_to_cells(vals, lon, lat, depth, RES, oversample=s).cell_ids.size
+    level = 12  # ~1.6 km cells, about two CHELSA pixels wide
+    found = [bin_to_cells(vals, lon, lat, level, RES, oversample=s).cell_ids.size
              for s in (6, 12, 24)]
     assert found[0] <= found[1] <= found[2], found
-    coarse = bin_to_cells(vals, lon, lat, depth=9, res_deg=RES)
-    assert found[0] > coarse.cell_ids.size  # finer depth really does resolve more
+    coarse = bin_to_cells(vals, lon, lat, level=9, res_deg=RES)
+    assert found[0] > coarse.cell_ids.size  # finer level really does resolve more
 
 
 # ---------------------------------------------------------------- coarsen
 
 
-def _synthetic(depth, oversample=1, res_deg=1 / 120):
-    """A field with structure in both axes, binned at one depth."""
+def _synthetic(level, oversample=1, res_deg=1 / 120):
+    """A field with structure in both axes, binned at one level."""
     lon = np.arange(-4.0, -3.0, res_deg)
     lat = np.arange(41.0, 40.0, -res_deg)
     LON, LAT = np.meshgrid(lon, lat)
     vals = 10.0 + 3.0 * np.sin(np.radians(LON * 40)) + 2.0 * LAT
-    return bin_to_cells(vals, lon, lat, depth, res_deg, oversample=oversample), vals, lon, lat
+    return bin_to_cells(vals, lon, lat, level, res_deg, oversample=oversample), vals, lon, lat
 
 
-def test_coarsening_equals_binning_directly_at_the_coarse_depth():
+def test_coarsening_equals_binning_directly_at_the_coarse_level():
     """The claim: a weighted mean is associative, so the pyramid is exact."""
     res = 1 / 120
     fine, vals, lon, lat = _synthetic(9, oversample=4, res_deg=res)
-    for depth in (8, 7, 6):
-        direct = bin_to_cells(vals, lon, lat, depth, res, oversample=4)
-        rolled = coarsen(fine, depth)
+    for level in (8, 7, 6):
+        direct = bin_to_cells(vals, lon, lat, level, res, oversample=4)
+        rolled = coarsen(fine, level)
         assert np.array_equal(rolled.cell_ids, direct.cell_ids)
         # relative, because the only difference is the order of a few million
         # floating-point additions
@@ -157,7 +157,7 @@ def test_coarsening_equals_binning_directly_at_the_coarse_depth():
         assert rolled.pixel_count.sum() == direct.pixel_count.sum()
 
 
-def test_coarsening_one_depth_at_a_time_matches_going_straight_there():
+def test_coarsening_one_level_at_a_time_matches_going_straight_there():
     fine, *_ = _synthetic(9, oversample=2)
     step = coarsen(coarsen(coarsen(fine, 8), 7), 6)
     jump = coarsen(fine, 6)
@@ -172,9 +172,9 @@ def test_parents_are_the_cell_ids_shifted():
     assert np.array_equal(out.cell_ids, np.unique(fine.cell_ids >> np.uint64(4)))
 
 
-def test_coarsen_refuses_to_go_finer_and_is_a_no_op_at_the_same_depth():
+def test_coarsen_refuses_to_go_finer_and_is_a_no_op_at_the_same_level():
     fine, *_ = _synthetic(9)
-    with pytest.raises(ValueError, match="coarser depth"):
+    with pytest.raises(ValueError, match="coarser level"):
         coarsen(fine, 10)
     assert coarsen(fine, 9) is fine
 
@@ -197,12 +197,12 @@ def test_an_unweighted_roll_up_is_not_the_same_answer():
 def test_needed_oversample_is_the_smallest_the_guard_accepts():
     from healpix_connector.binning import check_binning_valid, needed_oversample
 
-    for depth, res, lat in ((12, 1 / 120, 50.0), (11, 0.05, 55.0), (9, 0.05, 70.0)):
-        s = needed_oversample(depth, res, lat)
-        check_binning_valid(depth, res, lat, s)           # must not raise
+    for level, res, lat in ((12, 1 / 120, 50.0), (11, 0.05, 55.0), (9, 0.05, 70.0)):
+        s = needed_oversample(level, res, lat)
+        check_binning_valid(level, res, lat, s)           # must not raise
         if s > 1:
             with pytest.raises(ValueError, match="source samples wide"):
-                check_binning_valid(depth, res, lat, s - 1)
+                check_binning_valid(level, res, lat, s - 1)
 
 
 # ------------------------------------- cross-validation against healpix-resample
@@ -234,7 +234,7 @@ def test_oversampled_binning_converges_to_exact_wgs84_overlap():
     ).parameters:
         pytest.skip("healpix-resample predates the WGS84 overlap remap (#133)")
 
-    depth, res = 7, 0.25
+    level, res = 7, 0.25
     lon_e = np.arange(-11.0, -4.0 + res / 2, res)
     lat_e = np.arange(48.0, 53.0 + res / 2, res)
     lon_c = 0.5 * (lon_e[:-1] + lon_e[1:])
@@ -244,7 +244,7 @@ def test_oversampled_binning_converges_to_exact_wgs84_overlap():
     field = 10.0 + 3.0 * np.sin(np.radians(4 * LON)) + 2.0 * np.cos(np.radians(3 * LAT))
 
     res_obj = hr.OverlapConservativeResampler(
-        lon_e, lat_e, level=depth, nest=True, ellipsoid="WGS84", normalization="covered"
+        lon_e, lat_e, level=level, nest=True, ellipsoid="WGS84", normalization="covered"
     ).resample(field, quantity="intensive")
     order = np.argsort(np.asarray(res_obj.cell_ids))
     ex_ids = np.asarray(res_obj.cell_ids)[order]
@@ -252,7 +252,7 @@ def test_oversampled_binning_converges_to_exact_wgs84_overlap():
 
     errors = {}
     for ov in (8, 32):
-        st = bin_to_cells(field, lon_c, lat_c, depth, res, oversample=ov)
+        st = bin_to_cells(field, lon_c, lat_c, level, res, oversample=ov)
         common = np.intersect1d(st.cell_ids, ex_ids)
         assert common.size > 100, "the two should agree on which cells exist"
         mine = st.mean[np.searchsorted(st.cell_ids, common)]
@@ -269,4 +269,4 @@ def test_oversampled_binning_converges_to_exact_wgs84_overlap():
 def test_guard_points_at_the_exact_remap():
     """The guard must keep naming the alternative, not just refuse."""
     with pytest.raises(ValueError, match="overlap-conservative"):
-        check_binning_valid(depth=7, res_deg=0.25, lat=50.0, oversample=1)
+        check_binning_valid(level=7, res_deg=0.25, lat=50.0, oversample=1)

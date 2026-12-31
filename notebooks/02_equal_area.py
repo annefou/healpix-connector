@@ -45,7 +45,7 @@ from healpix_connector.region import Region
 # %%
 REGION = Region.from_bbox(-12.0, 44.0, 12.0, 72.0)
 STEP = 0.5          # the lon/lat grid we are comparing against, in degrees
-DEPTH = 7           # HEALPix, 2,594 km2 per cell
+LEVEL = 7           # HEALPix, 2,594 km2 per cell
 
 name = obis.match_name("Phocoena phocoena")
 res = obis.search(
@@ -83,8 +83,8 @@ def box_area_km2(south_deg, step=STEP):
     )
 
 
-hp_km2 = conventions.cell_area_m2(DEPTH) / 1e6
-print(f"HEALPix depth {DEPTH}: {hp_km2:,.0f} km2 per cell, at every latitude\n")
+hp_km2 = conventions.cell_area_m2(LEVEL) / 1e6
+print(f"HEALPix level {LEVEL}: {hp_km2:,.0f} km2 per cell, at every latitude\n")
 print(f"{'latitude':>10} {'box km2':>10} {'vs 46N':>8}")
 ref = box_area_km2(46.0)
 for south in (46.0, 50.0, 54.0, 58.0, 62.0, 66.0, 70.0):
@@ -101,7 +101,7 @@ for south in (46.0, 50.0, 54.0, 58.0, 62.0, 66.0, 70.0):
 # between a big thing and a small thing rather than between two grids.
 #
 # So the box size is solved for, not chosen: the degree width whose area at
-# the southern end equals one depth-5 HEALPix cell.
+# the southern end equals one level-5 HEALPix cell.
 
 # %%
 import sys
@@ -112,9 +112,9 @@ from tutorial_plots import basemap, draw_boxes, draw_cells, equal_area
 import healpix_geo.nested as hn
 from healpix_connector.conventions import ELLIPSOID, box_area_m2, cell_area_m2
 
-DEMO_DEPTH = 5
+DEMO_LEVEL = 5
 LAT0, LON_BOX, LON_CELL = 44.0, -8.0, 6.0
-target = cell_area_m2(DEMO_DEPTH)
+target = cell_area_m2(DEMO_LEVEL)
 
 # solve for the box width that matches a cell's area at LAT0
 lo, hi = 0.1, 20.0
@@ -125,7 +125,7 @@ for _ in range(60):
     else:
         hi = mid
 side = 0.5 * (lo + hi)
-print(f"a depth-{DEMO_DEPTH} cell is {target / 1e6:,.0f} km2")
+print(f"a level-{DEMO_LEVEL} cell is {target / 1e6:,.0f} km2")
 print(f"at {LAT0:.0f}N that is a {side:.2f} x {side:.2f} degree box\n")
 
 lats = np.arange(LAT0, 73.0, 7.0)
@@ -134,7 +134,7 @@ print(f"{'latitude':>9} {'box km2':>10} {'cell km2':>10} {'box vs 44N':>11}")
 # latitudes, and a loop variable of that name would quietly replace it.
 for phi in lats:
     box = box_area_m2(LON_BOX, phi, LON_BOX + side, phi + side) / 1e6
-    cell = cell_area_m2(DEMO_DEPTH) / 1e6
+    cell = cell_area_m2(DEMO_LEVEL) / 1e6
     ref = box_area_m2(LON_BOX, LAT0, LON_BOX + side, LAT0 + side) / 1e6
     print(f"{phi:>8.0f}N {box:>10,.0f} {cell:>10,.0f} {box / ref:>10.2f}x")
 
@@ -150,12 +150,12 @@ draw_boxes(ax, west=np.full_like(lats, LON_BOX), south=lats, step_deg=side,
 # any two probes that landed in the same cell and leave gaps in the column
 cells = np.array(
     [hn.lonlat_to_healpix(np.array([LON_CELL]), np.array([phi + side / 2]),
-                          np.uint8(DEMO_DEPTH), ellipsoid=ELLIPSOID)[0]
+                          np.uint8(DEMO_LEVEL), ellipsoid=ELLIPSOID)[0]
      for phi in lats], dtype="uint64")
-draw_cells(ax, cells, DEMO_DEPTH, edgecolor="tab:blue", linewidth=1.6)
+draw_cells(ax, cells, DEMO_LEVEL, edgecolor="tab:blue", linewidth=1.6)
 
 ax.plot([], [], color="tab:red", lw=1.6, label=f"lon/lat box, {side:.2f} deg square")
-ax.plot([], [], color="tab:blue", lw=1.6, label=f"HEALPix depth {DEMO_DEPTH}")
+ax.plot([], [], color="tab:blue", lw=1.6, label=f"HEALPix level {DEMO_LEVEL}")
 ax.legend(loc="lower left", fontsize=9)
 
 # The map alone is hard to read, because equal *area* in two different shapes
@@ -168,8 +168,8 @@ box_km2 = np.array([box_area_m2(LON_BOX, phi, LON_BOX + side, phi + side) / 1e6
 ax2 = fig.add_subplot(1, 2, 2)
 ax2.plot(fine, box_km2, color="tab:red", lw=2,
          label=f"lon/lat box, {side:.2f} deg square")
-ax2.axhline(cell_area_m2(DEMO_DEPTH) / 1e6, color="tab:blue", lw=2,
-            label=f"HEALPix depth {DEMO_DEPTH} (every cell)")
+ax2.axhline(cell_area_m2(DEMO_LEVEL) / 1e6, color="tab:blue", lw=2,
+            label=f"HEALPix level {DEMO_LEVEL} (every cell)")
 ax2.scatter(lats, [box_area_m2(LON_BOX, p, LON_BOX + side, p + side) / 1e6
                    for p in lats], color="tab:red", zorder=5, s=28)
 ax2.set_xlabel("latitude (deg N)")
@@ -186,7 +186,7 @@ plt.show()
 # %% [markdown]
 # The right panel is the one that carries the claim. The red curve falls
 # steadily, because a degree of longitude is shorter nearer the pole; the blue
-# line does not move, because every HEALPix cell at a depth has the same area
+# line does not move, because every HEALPix cell at a level has the same area
 # by construction. They cross at 44N, which is where the box was built to
 # match.
 #
@@ -294,9 +294,9 @@ for r in rows:
 # %%
 import healpix_geo.nested as hn
 
-cells = hn.lonlat_to_healpix(lon, lat, np.uint8(DEPTH), ellipsoid=conventions.ELLIPSOID)
+cells = hn.lonlat_to_healpix(lon, lat, np.uint8(LEVEL), ellipsoid=conventions.ELLIPSOID)
 per_cell = collections.Counter(np.asarray(cells).tolist())
-print(f"{len(res.records):,} records on {len(per_cell):,} cells at depth {DEPTH}")
+print(f"{len(res.records):,} records on {len(per_cell):,} cells at level {LEVEL}")
 print(f"densest cell: {max(per_cell.values()):,} records = "
       f"{max(per_cell.values()) / hp_km2:.3f} per km2")
 print(f"every cell is {hp_km2:,.0f} km2, so ranking by count and by density "
@@ -320,13 +320,13 @@ ax.grid(alpha=0.3)
 
 ax = axes[1]
 cell_ids = np.array(sorted(per_cell), dtype="uint64")
-clon, clat = hn.healpix_to_lonlat(cell_ids, np.uint8(DEPTH), ellipsoid=conventions.ELLIPSOID)
+clon, clat = hn.healpix_to_lonlat(cell_ids, np.uint8(LEVEL), ellipsoid=conventions.ELLIPSOID)
 clat = np.asarray(clat)
 n = np.array([per_cell[int(c)] for c in cell_ids])
 ax.scatter(clat, n, c="tab:blue", s=18)
 ax.set_yscale("log")
 ax.set_xlabel("latitude of cell (deg N)")
-ax.set_title(f"HEALPix depth {DEPTH}: every cell {hp_km2:,.0f} km2")
+ax.set_title(f"HEALPix level {LEVEL}: every cell {hp_km2:,.0f} km2")
 ax.grid(alpha=0.3)
 
 fig.suptitle(f"Phocoena phocoena, 2024, {len(res.records):,} records")

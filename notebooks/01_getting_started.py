@@ -14,7 +14,7 @@
 # # Putting occurrence records on the grid
 #
 # [Tutorial 00](00_store_once.ipynb) shows what the library is for. This one teaches the four things every
-# other notebook assumes: what a **depth** is, how to ask for a **region**, what
+# other notebook assumes: what a **level** is, how to ask for a **region**, what
 # a **connector** gives back, and what you have to **cite**.
 #
 # It uses OBIS because it needs no account and no API key. The same shape works
@@ -32,11 +32,11 @@ from healpix_connector.connectors import obis
 from healpix_connector.region import Region
 
 # %% [markdown]
-# ## 1. Resolution is a depth, and every cell is the same size
+# ## 1. Resolution is a level, and every cell is the same size
 #
 # HEALPix divides the sphere into 12 base cells and then splits each into four,
-# again and again. The number of splits is the **depth**. There is no `nside`
-# argument anywhere in this library: say depth, and remember `nside = 2**depth`
+# again and again. The number of splits is the **level**. There is no `nside`
+# argument anywhere in this library: say level, and remember `nside = 2**level`
 # if you meet one elsewhere.
 #
 # The property that matters for biodiversity work is that the cells are
@@ -45,10 +45,10 @@ from healpix_connector.region import Region
 # every latitude, with no correction.
 
 # %%
-for depth in (6, 8, 10, 12):
-    area_km2 = conventions.cell_area_m2(depth) / 1e6
-    n_cells = 12 * 4**depth
-    print(f"depth {depth:2d}:  {n_cells:>12,} cells   {area_km2:>10,.2f} km2 each")
+for level in (6, 8, 10, 12):
+    area_km2 = conventions.cell_area_m2(level) / 1e6
+    n_cells = 12 * 4**level
+    print(f"level {level:2d}:  {n_cells:>12,} cells   {area_km2:>10,.2f} km2 each")
 
 # %% [markdown]
 # Compare that with the grid most environmental data arrives on. A 0.05 degree
@@ -101,7 +101,7 @@ demo_cells = np.unique(
 )
 
 ax = basemap(extent=[-9.7, -8.3, 41.9, 43.1],
-             title=f"HEALPix cells at depth 8, {conventions.cell_area_m2(8) / 1e6:,.0f} km2 each")
+             title=f"HEALPix cells at level 8, {conventions.cell_area_m2(8) / 1e6:,.0f} km2 each")
 draw_cells(ax, demo_cells, 8, values=np.arange(demo_cells.size),
            cmap="Pastel2", edgecolor="0.3", linewidth=0.7, alpha=0.55)
 plt.show()
@@ -119,10 +119,10 @@ plt.show()
 
 # %%
 GALICIA = Region.from_bbox(-9.5, 42.0, -8.5, 43.0)
-DEPTH = 8
+LEVEL = 8
 
 print(f"region: {GALICIA}")
-print(f"working at depth {DEPTH}: {conventions.cell_area_m2(DEPTH) / 1e6:,.0f} km2 per cell")
+print(f"working at level {LEVEL}: {conventions.cell_area_m2(LEVEL) / 1e6:,.0f} km2 per cell")
 
 # %% [markdown]
 # ## 3. Ask the repository
@@ -171,11 +171,11 @@ print(f"first record keys: {sorted(res.records[0])[:8]} ...")
 # 23 records in 200. Never assume.
 
 # %%
-rows = obis.to_cells(res.records, DEPTH)
+rows = obis.to_cells(res.records, LEVEL)
 occupied = {r["cell"] for r in rows}
 known = [r for r in rows if r["footprint_known"]]
 
-print(f"{len(rows)} records on {len(occupied)} cells at depth {DEPTH}")
+print(f"{len(rows)} records on {len(occupied)} cells at level {LEVEL}")
 print(f"{len(known)} of {len(rows)} records state a positional uncertainty "
       f"({100 * len(known) / len(rows):.1f} %)")
 
@@ -218,7 +218,7 @@ n = np.array([per_cell[int(c)] for c in cell_ids])
 
 ax = basemap(extent=[-9.7, -8.3, 41.9, 43.1],
              title=f"{name['query']}: {len(rows)} records on {len(occupied)} cells")
-draw_cells(ax, cell_ids, DEPTH, values=n, cmap="viridis",
+draw_cells(ax, cell_ids, LEVEL, values=n, cmap="viridis",
            label="records per cell", edgecolor="0.3", linewidth=0.5)
 plt.show()
 

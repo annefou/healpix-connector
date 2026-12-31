@@ -15,12 +15,12 @@
     ]
   },
   "store": {
-    "depth": 13,
+    "level": 13,
     "cell_size_m": 796,
     "cells": 303451,
     "oversample": 10,
     "build_s": 67.68,
-    "zarr": "CHELSA_v21_bio5_on_HEALPix_depth_13.zarr"
+    "zarr": "CHELSA_v21_bio5_on_HEALPix_level_13.zarr"
   },
   "grids": {
     "eea_10km": {
@@ -81,10 +81,10 @@
     "utm_1km": 17.2466
   },
   "cross_grid_spread_degC": 0.0023,
-  "store_depth_sweep": {
+  "store_level_sweep": {
     "grid": "EEA 1 km",
     "squares": 281897,
-    "by_depth": {
+    "by_level": {
       "11": {
         "cell_size_m": 3183,
         "cells": 19195,

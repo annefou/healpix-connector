@@ -24,9 +24,9 @@ much as its arithmetic:
      that matters most for bio4).
 
 Run: pixi run -e test python examples/bmd_celtic_sea_grids.py
-     pixi run -e test python examples/bmd_celtic_sea_grids.py --depths
+     pixi run -e test python examples/bmd_celtic_sea_grids.py --levels
 
-``--depths`` additionally sweeps the store's depth against the 1 km grid, which
+``--levels`` additionally sweeps the store's level against the 1 km grid, which
 is how to read the worst-case figures below: the residual is a *sampling* error,
 not a storage one, and it is set by how many stored cells fall in a target
 square. It is a different budget from a lossy codec's, which healpix-compress
@@ -51,7 +51,7 @@ from healpix_connector.sources.geotiff import read_window
 # The Celtic Sea, as BMD's map frames it: Cornwall and Brittany to southern Ireland.
 BBOX = (-11.0, 48.0, -5.0, 52.0)
 BIO = 5  # Max. Temperature of the Warmest Month, the variable their map shows
-DEPTH = 13  # 796 m: the depth at which no 1 km square exceeds 0.5 degC (see --depths)
+LEVEL = 13  # 796 m: the level at which no 1 km square exceeds 0.5 degC (see --levels)
 SAMPLES = 10
 OUT = Path(__file__).parent / "results"
 TIFF_DIR = OUT / "celtic_sea_grids"
@@ -121,35 +121,35 @@ def agree(a, b):
             "pct_above_0.5_degC": round(100 * float((d > 0.5).mean()), 4)}
 
 
-def store_depth_sweep(win, resolution_m=1_000.0, depths=(11, 12, 13, 14)):
+def store_level_sweep(win, resolution_m=1_000.0, levels=(11, 12, 13, 14)):
     """How deep must the store be to serve a grid of ``resolution_m``?
 
-    The same target grid, the same reference, the store rebuilt at each depth.
-    Each depth halves the cell edge, so it quadruples the stored cells falling
+    The same target grid, the same reference, the store rebuilt at each level.
+    Each level halves the cell edge, so it quadruples the stored cells falling
     in a square and should roughly halve the sampling error.
     """
     grid = ReportingGrid.eea(resolution_m, BBOX)
     ref = direct_reference(win, grid)
     swept = {}
-    for depth in depths:
-        s = needed_oversample(depth, win.res_deg, (BBOX[1] + BBOX[3]) / 2)
-        ds, _ = chelsa.convert(BIO, BBOX, depth, pad_deg=0.0, oversample=s)
-        op = build_operator(grid, depth, samples_per_axis=SAMPLES)
+    for level in levels:
+        s = needed_oversample(level, win.res_deg, (BBOX[1] + BBOX[3]) / 2)
+        ds, _ = chelsa.convert(BIO, BBOX, level, pad_deg=0.0, oversample=s)
+        op = build_operator(grid, level, samples_per_axis=SAMPLES)
         values, _ = op.apply(ds[f"bio{BIO}"].values, ds["cell_ids"].values)
-        swept[depth] = {
-            "cell_size_m": round(cell_size_m(depth)), "cells": int(ds["cell_ids"].size),
+        swept[level] = {
+            "cell_size_m": round(cell_size_m(level)), "cells": int(ds["cell_ids"].size),
             "oversample": s,
-            "store_cells_per_square": round((resolution_m / cell_size_m(depth)) ** 2, 2),
+            "store_cells_per_square": round((resolution_m / cell_size_m(level)) ** 2, 2),
             **agree(ref, values),
         }
-        r = swept[depth]
-        print(f"  depth {depth} ({r['cell_size_m']:5d} m, {r['cells']:8d} cells, "
+        r = swept[level]
+        print(f"  level {level} ({r['cell_size_m']:5d} m, {r['cells']:8d} cells, "
               f"{r['store_cells_per_square']:5.2f} cells/square): "
               f"mean {r['mean_abs_diff_degC']:.4f}  p99 {r['p99_abs_diff_degC']:.4f}  "
               f"max {r['max_abs_diff_degC']:.4f}  >0.1 {r['pct_above_0.1_degC']:6.3f}%  "
               f">0.5 {r['pct_above_0.5_degC']:.4f}%")
     return {"grid": f"EEA {resolution_m/1000:.0f} km", "squares": grid.n_squares,
-            "by_depth": swept}
+            "by_level": swept}
 
 
 def main():
@@ -164,13 +164,13 @@ def main():
           f"read in {time.perf_counter()-t0:.1f} s")
 
     # --- converted once -----------------------------------------------------
-    s = needed_oversample(DEPTH, win.res_deg, mid_lat)
+    s = needed_oversample(LEVEL, win.res_deg, mid_lat)
     t0 = time.perf_counter()
-    ds, _ = chelsa.convert(BIO, BBOX, DEPTH, pad_deg=0.0, oversample=s)
+    ds, _ = chelsa.convert(BIO, BBOX, LEVEL, pad_deg=0.0, oversample=s)
     store_s = time.perf_counter() - t0
     zarr_path = chelsa.write(ds, OUT / "celtic_sea_store", BBOX)
     cells, means = ds["cell_ids"].values, ds[f"bio{BIO}"].values
-    print(f"one store: depth {DEPTH} ({cell_size_m(DEPTH):.0f} m), oversample {s}, "
+    print(f"one store: level {LEVEL} ({cell_size_m(LEVEL):.0f} m), oversample {s}, "
           f"{cells.size} cells, built in {store_s:.1f} s -> {zarr_path.name}")
 
     # --- derived onto each reporting grid -----------------------------------
@@ -184,7 +184,7 @@ def main():
         "source": {"dataset": f"CHELSA v2.1 bio{BIO}", "doi": chelsa.SOURCE["doi"],
                    "url": chelsa.url(BIO), "units": units, "standard_name": std_name,
                    "long_name": long_name, "bbox": list(BBOX)},
-        "store": {"depth": DEPTH, "cell_size_m": round(cell_size_m(DEPTH)),
+        "store": {"level": LEVEL, "cell_size_m": round(cell_size_m(LEVEL)),
                   "cells": int(cells.size), "oversample": s,
                   "build_s": round(store_s, 2), "zarr": zarr_path.name},
         "grids": {},
@@ -192,7 +192,7 @@ def main():
     derived = {}
     for name, grid in targets.items():
         t0 = time.perf_counter()
-        op = build_operator(grid, DEPTH, samples_per_axis=SAMPLES)
+        op = build_operator(grid, LEVEL, samples_per_axis=SAMPLES)
         build_s = time.perf_counter() - t0
         t0 = time.perf_counter()
         values, coverage = op.apply(means, cells)
@@ -225,10 +225,10 @@ def main():
     print("\narea mean per grid (degC):", report["cross_grid_area_mean_degC"],
           f"-> spread {spread:.4f}")
 
-    if "--depths" in sys.argv:
-        print(f"\nstore depth needed to serve EEA 1 km "
+    if "--levels" in sys.argv:
+        print(f"\nstore level needed to serve EEA 1 km "
               f"(source is ~{pixel_size_m(win.res_deg, mid_lat):.0f} m here):")
-        report["store_depth_sweep"] = store_depth_sweep(win)
+        report["store_level_sweep"] = store_level_sweep(win)
 
     path = OUT / "bmd_celtic_sea_grids.json"
     path.write_text(json.dumps(report, indent=2))

@@ -10,9 +10,9 @@ ES treats the records of a cell as a random draw of independent sightings. They 
 not: a survey logs one school many times, and an instrument the same animal for hours.
 It takes away the effect of *how many* records there are, not of how they were made.
 
-A species count also depends on the size of the area. HEALPix cells of one depth all
+A species count also depends on the size of the area. HEALPix cells of one level all
 have the same, so cells in the south and the north can be compared directly. Counts of
-different depths cannot, and the count of a large cell is not the sum of its parts.
+different levels cannot, and the count of a large cell is not the sum of its parts.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ import re
 
 import numpy as np
 
+from healpix_connector.conventions import _was_depth
 from healpix_connector.cube import Cube
 
 # "Genus species ...", also with a subgenus, "Genus (Subgenus) species". What follows,
@@ -67,8 +68,9 @@ def expected_species(counts, sample: int = 50) -> np.ndarray:
     return out
 
 
-def richness(cube: Cube, depth: int, *, sample: int = 50):
-    """Species per HEALPix cell at ``depth``, over all the years of ``cube``, as a DataFrame.
+@_was_depth
+def richness(cube: Cube, level: int, *, sample: int = 50):
+    """Species per HEALPix cell at ``level``, over all the years of ``cube``, as a DataFrame.
 
     One row per cell with a record identified to species:
 
@@ -82,7 +84,7 @@ def richness(cube: Cube, depth: int, *, sample: int = 50):
     an instrument that records one species all day hides the others.
     """
     names = {k: s for k, v in cube.taxa.items() if (s := species_name(v))}
-    t = cube.at_depth(depth, uncertainty=False)
+    t = cube.at_level(level, uncertainty=False)
     t = t[t["taxon_id"].isin(names)]
     if t.empty:
         return t[["cell"]].reset_index(drop=True).assign(records=0, species=0, expected=np.nan)

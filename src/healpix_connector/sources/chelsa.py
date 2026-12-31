@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from healpix_connector.conventions import _was_depth
 from healpix_connector import __version__
 from healpix_connector.binning import CellStats, bin_to_cells
 from healpix_connector.dggs_zarr import (
@@ -92,19 +93,19 @@ def to_dataset(stats: CellStats, n: int):
             f"{var}_max": field(stats.maximum, "maximum"),
             "pixel_count": ("cells", stats.pixel_count, {"long_name": "valid source pixels in the cell", "units": "1"}),
             "coverage": ("cells", stats.coverage, {"long_name": "valid source area / cell area", "units": "1"}),
-            "crs": ((), np.int8(0), cf_grid_mapping_attrs(stats.depth)),
+            "crs": ((), np.int8(0), cf_grid_mapping_attrs(stats.level)),
         },
         coords={"cell_ids": ("cells", stats.cell_ids, {"standard_name": "healpix_index", "units": "1"})},
     )
-    ds.attrs.update(dggs_attrs(stats.depth))
+    ds.attrs.update(dggs_attrs(stats.level))
     # Layer 3: what the numbers are.
     ds.attrs.update({
-        "title": f"CHELSA v2.1 {var} on HEALPix depth {stats.depth}",
+        "title": f"CHELSA v2.1 {var} on HEALPix level {stats.level}",
         "source": SOURCE["name"],
         "source_doi": SOURCE["doi"],
         "source_url": url(n),
         "license": SOURCE["license"],
-        "support_depth": int(stats.depth),
+        "support_level": int(stats.level),
         "valid_time": "climatology",
         "climatology_bounds": SOURCE["reference_period"],
         "resampling_method": RESAMPLING,
@@ -114,16 +115,17 @@ def to_dataset(stats: CellStats, n: int):
     return ds
 
 
-def convert(n: int, bbox: tuple[float, float, float, float], depth: int, pad_deg: float = 1.0,
+@_was_depth
+def convert(n: int, bbox: tuple[float, float, float, float], level: int, pad_deg: float = 1.0,
             oversample: int = 1):
-    """Read bio``n`` over ``bbox`` (+pad) and bin it to HEALPix ``depth``.
+    """Read bio``n`` over ``bbox`` (+pad) and bin it to HEALPix ``level``.
 
     ``oversample`` is passed to :func:`~healpix_connector.binning.bin_to_cells`;
-    depths finer than about 9 need it for this ~1 km source, and the error the
+    levels finer than about 9 need it for this ~1 km source, and the error the
     binner raises names the factor required.
     """
     win = read_window(url(n), bbox, pad_deg=pad_deg)
-    stats = bin_to_cells(win.values, win.lon, win.lat, depth, win.res_deg, oversample=oversample)
+    stats = bin_to_cells(win.values, win.lon, win.lat, level, win.res_deg, oversample=oversample)
     return to_dataset(stats, n), win
 
 
@@ -151,7 +153,7 @@ def stac_item(ds, zarr_href: str, bbox: tuple[float, float, float, float]) -> di
             "license": a["license"],
             "sci:doi": a["source_doi"],
             "dggs": a["dggs"],
-            "support_depth": a["support_depth"],
+            "support_level": a["support_level"] if "support_level" in a else a["support_depth"],
             "valid_time": a["valid_time"],
             "resampling_method": a["resampling_method"],
             "uncertainty_kind": a["uncertainty_kind"],

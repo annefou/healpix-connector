@@ -2,7 +2,7 @@
 
 Connect existing data repositories to the [HEALPix](https://healpix.sourceforge.io/) discrete global grid, the way the [GRID4EARTH](https://grid4earth.eu) project uses it: NESTED ordering on the WGS84 ellipsoid.
 
-Every value it returns states its **support** (HEALPix depth), its **valid time** and its **uncertainty**, together with the identifiers needed to cite and reproduce it.
+Every value it returns states its **support** (HEALPix level), its **valid time** and its **uncertainty**, together with the identifiers needed to cite and reproduce it.
 
 ## Why it exists
 
@@ -79,8 +79,8 @@ Climate DT also needs a DestinE account and the `climatedt` pixi environment.
   can be used as a source. Converters: CHELSA climatologies (~1 km), EMODnet Human Activities,
   GeoTIFF and any regular lon/lat grid. Climate DT (DestinE) is read through GRID4EARTH's own
   [healpix-convert](https://github.com/GRID4EARTH/healpix-convert).
-- **Matching.** Attach environmental values to records at a declared depth, with the record's
-  date checked against the dataset's period, and uncertainty kept as separate components. Depth
+- **Matching.** Attach environmental values to records at a declared level, with the record's
+  date checked against the dataset's period, and uncertainty kept as separate components. Level
   differences are reconciled explicitly: a coarser source is *inherited*, a finer one
   *aggregated*, and the result says which.
 - **Reporting grids.** Serve any projected grid from one HEALPix store rather than storing a
@@ -114,14 +114,14 @@ from healpix_connector import conventions
 from healpix_connector.connectors import obis
 from healpix_connector.region import Region
 
-DEPTH = 8  # 649 km2 cells, equal-area everywhere on WGS84
+LEVEL = 8  # 649 km2 cells, equal-area everywhere on WGS84
 
 name = obis.match_name("Delphinus delphis")
 res = obis.search(Region.from_bbox(-9.5, 42.0, -8.5, 43.0), aphia_id=name["aphia_id"])
-rows = obis.to_cells(res.records, DEPTH)
+rows = obis.to_cells(res.records, LEVEL)
 
 print(f"{len(rows)} records on {len({r['cell'] for r in rows})} cells")
-print(f"each cell {conventions.cell_area_m2(DEPTH) / 1e6:,.0f} km2, at every latitude")
+print(f"each cell {conventions.cell_area_m2(LEVEL) / 1e6:,.0f} km2, at every latitude")
 print(f"taxonomy {name['backbone']}, datasets {len(res.provenance['datasets'])}, "
       f"retrieved {res.provenance['retrieved_at'][:10]}")
 ```
@@ -147,7 +147,7 @@ box = (-9.5, 42.0, -8.5, 43.0)
 found = obis.search(Region.from_bbox(*box), aphia_id=2688)  # whales, dolphins and porpoises
 c = cube.build(found.records, provenance=found.provenance)
 
-cells = c.at_depth(8)                                  # counts on 649 km2 HEALPix cells
+cells = c.at_level(8)                                  # counts on 649 km2 HEALPix cells
 squares = c.on_grid(ReportingGrid.eea(10_000.0, box))  # the same cube on the 10 km EEA grid
 
 print(f"{c.n_records} records of {len(c.taxa)} taxa, {c.table['year'].min()} to {c.table['year'].max()}")
@@ -183,7 +183,7 @@ one store, each in about a second, and
 [`08_records_to_ebvs`](notebooks/08_records_to_ebvs.ipynb) prepares Essential Biodiversity Variables.
 [`10_digital_twin`](notebooks/10_digital_twin.ipynb) puts species records beside the DestinE Climate DT, for
 the past and the 2040s. To read records yourself, go to
-[`01_getting_started`](notebooks/01_getting_started.ipynb): depth, regions, connectors, and what a
+[`01_getting_started`](notebooks/01_getting_started.ipynb): level, regions, connectors, and what a
 result obliges you to cite. To use a species cube that is already
 online, go straight to [`05_species_cubes`](notebooks/05_species_cubes.ipynb);
 [`06_sea_depth`](notebooks/06_sea_depth.ipynb) then combines it with the depth of the sea,
@@ -310,11 +310,11 @@ Citing this library does not cite the data. Each repository has its own rules, a
 | **OBIS** | OBIS mints no DOI for a query: cite **each dataset**, plus the retrieval date. | `obis.search(...).provenance`: `datasets`, `retrieved_at`; then `obis.dataset_metadata(id)` for each dataset's `citation` and `doi` (`None` when it has none) |
 | **Species cubes** | The cube's DOI if it has one, and its source datasets. The licence is the most restrictive of theirs. | the cube's folder: `datasets.csv` (citation and licence of each), `README.md`, `ro-crate-metadata.json` |
 | **Darwin Core Archive** (IPT, OBIS export) | The archive's DOI where its EML states one, otherwise its title and package id. | `dwca.read(...).provenance`: `archive_doi`, `archive_title`, `retrieved_at` |
-| **CHELSA** v2.1 | Karger et al., CHELSA v2.1, EnviDat, [10.16904/envidat.228](https://doi.org/10.16904/envidat.228) (CC0-1.0), and the CHELSA paper: Karger et al. (2017), *Scientific Data* 4, 170122, [10.1038/sdata.2017.122](https://doi.org/10.1038/sdata.2017.122). | `sample.provenance(src, depth)`: `dataset_doi`, `license`; the STAC item has a `cite-as` link |
+| **CHELSA** v2.1 | Karger et al., CHELSA v2.1, EnviDat, [10.16904/envidat.228](https://doi.org/10.16904/envidat.228) (CC0-1.0), and the CHELSA paper: Karger et al. (2017), *Scientific Data* 4, 170122, [10.1038/sdata.2017.122](https://doi.org/10.1038/sdata.2017.122). | `sample.provenance(src, level)`: `dataset_doi`, `license`; the STAC item has a `cite-as` link |
 | **Climate DT** (Destination Earth) | No DOI. Name the model, experiment, generation, resolution and period, and follow the terms of use of your DestinE access. | `climatedt.SOURCE`, `climatedt_gen2.json`; the dataset's `source`, `source_access` and `resampling_method` attributes |
 | Any other DGGS dataset (e.g. ERA5) | Its own DOI and licence. Set them when you write the dataset, or the result cannot carry them. | the dataset's `source_doi` and `license` attributes (e.g. `CoarseSample.to_dataset(..., source_doi=, license=)`) → `sample.provenance`: `dataset_doi`, `license` |
 
-When values were resampled or aggregated onto the grid, `sample.provenance` also states `source_depth`, `sampled_at_depth`, `resampling_method` and `period`. Report these in the methods section: the same cell id at a different depth, or from a different resampler, is a different number.
+When values were resampled or aggregated onto the grid, `sample.provenance` also states `source_level`, `sampled_at_level`, `resampling_method` and `period`. Report these in the methods section: the same cell id at a different level, or from a different resampler, is a different number.
 
 ### The GRID4EARTH tools it builds on
 

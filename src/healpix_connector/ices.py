@@ -41,7 +41,7 @@ from pathlib import Path
 import numpy as np
 from healpix_geo import nested
 
-from healpix_connector.conventions import ELLIPSOID, box_area_m2, cell_area_m2
+from healpix_connector.conventions import ELLIPSOID, box_area_m2, cell_area_m2, _was_depth
 
 # The grid's origin and step, from ICES's own reference layer.
 SOUTH_ORIGIN = 36.0
@@ -148,14 +148,15 @@ def rectangle_area_km2(name: str) -> float:
     return box_area_m2(west, south, east, north) / 1e6
 
 
-def rectangle_cells(name: str, depth: int) -> tuple[np.ndarray, np.ndarray]:
+@_was_depth
+def rectangle_cells(name: str, level: int) -> tuple[np.ndarray, np.ndarray]:
     """``(covering, interior)`` HEALPix cells of a named rectangle.
 
     ``covering`` is every cell the rectangle touches, ``interior`` the subset that
     lies wholly inside it, so the rectangle's area is bracketed the same way a
     site's is in :mod:`healpix_connector.sites`. The exact area is already known
     from :func:`rectangle_area_km2`; the bracket is here to show how much of the
-    rectangle a given depth can actually resolve.
+    rectangle a given level can actually resolve.
     """
     west, south, east, north = rectangle_bounds(name)
     ring = np.array(
@@ -163,13 +164,14 @@ def rectangle_cells(name: str, depth: int) -> tuple[np.ndarray, np.ndarray]:
         dtype="float64",
     )
     cells, _, fully = nested.polygon_coverage(
-        ring, np.uint8(depth), ellipsoid=ELLIPSOID, flat=True
+        ring, np.uint8(level), ellipsoid=ELLIPSOID, flat=True
     )
     cells = np.asarray(cells, dtype="uint64")
     return cells, cells[np.asarray(fully, dtype=bool)]
 
 
-def cells_to_rectangles(cell_ids: np.ndarray, depth: int) -> np.ndarray:
+@_was_depth
+def cells_to_rectangles(cell_ids: np.ndarray, level: int) -> np.ndarray:
     """The rectangle each cell's centre falls in, as an array of names.
 
     This is the join fisheries data needs: catch and effort arrive keyed by
@@ -179,7 +181,7 @@ def cells_to_rectangles(cell_ids: np.ndarray, depth: int) -> np.ndarray:
     edges.
     """
     cell_ids = np.asarray(cell_ids, dtype="uint64")
-    lon, lat = nested.healpix_to_lonlat(cell_ids, np.uint8(depth), ellipsoid=ELLIPSOID)
+    lon, lat = nested.healpix_to_lonlat(cell_ids, np.uint8(level), ellipsoid=ELLIPSOID)
     lon = np.asarray(lon, dtype=float)
     # healpix-geo returns longitude in [0, 360); the ICES grid is specified in
     # [-180, 180) and spans 44W to 69E, so without this every cell west of
@@ -208,7 +210,7 @@ def aggregate(stats, names: list[str] | None = None):
     correction enters: that is the point of doing it this way rather than
     aggregating degree boxes.
     """
-    assigned = cells_to_rectangles(stats.cell_ids, stats.depth)
+    assigned = cells_to_rectangles(stats.cell_ids, stats.level)
     inside = assigned != ""
     if names is None:
         names = sorted(set(assigned[inside].tolist()))
@@ -216,7 +218,7 @@ def aggregate(stats, names: list[str] | None = None):
 
     mean = np.full(len(names), np.nan)
     covered = np.zeros(len(names))
-    weight = np.asarray(stats.coverage, dtype=float) * cell_area_m2(stats.depth)
+    weight = np.asarray(stats.coverage, dtype=float) * cell_area_m2(stats.level)
     values = np.asarray(stats.mean, dtype=float)
 
     totals = np.zeros(len(names))
@@ -241,20 +243,20 @@ def aggregate(stats, names: list[str] | None = None):
 # cannot be derived from a coordinate, so the boundaries have to be stored. They
 # are stored as cell sets rather than polygons because the polygons are enormous
 # -- one ecoregion is 7.3 MB, 2152 rings, 178,098 points, tracing every fjord --
-# while the same boundary at depth 10 is a few kilobytes. See
+# while the same boundary at level 10 is a few kilobytes. See
 # scripts/build_ices_mocs.py, which builds them, and docs/upstream-issues.md.
 
-_MOC_DEPTH = 29  # RangeMOCIndex expresses ranges at this depth, whatever the cells' own
+_MOC_LEVEL = 29  # RangeMOCIndex expresses ranges at this level, whatever the cells' own
 
 _UNIT_FILES = {
-    "areas": "ices_areas_d{depth}.csv.gz",
-    "ecoregions": "ices_ecoregions_d{depth}.csv.gz",
+    "areas": "ices_areas_d{level}.csv.gz",
+    "ecoregions": "ices_ecoregions_d{level}.csv.gz",
 }
 
 _unit_cache: dict[tuple[str, int], dict] = {}
 
 
-def _unit_table(kind_of_unit: str, boundary_depth: int):
+def _unit_table(kind_of_unit: str, boundary_level: int):
     """``{code: (starts, ends)}`` for one unit system, each sorted by start.
 
     Kept per unit rather than as one flat table. A flat table with one
@@ -266,18 +268,18 @@ def _unit_table(kind_of_unit: str, boundary_depth: int):
     later-starting Oceanic north-east Atlantic range won the search and answered
     "outside".
     """
-    key = (kind_of_unit, boundary_depth)
+    key = (kind_of_unit, boundary_level)
     if key in _unit_cache:
         return _unit_cache[key]
 
-    name = _UNIT_FILES[kind_of_unit].format(depth=boundary_depth)
+    name = _UNIT_FILES[kind_of_unit].format(level=boundary_level)
     path = Path(__file__).parent / "data" / name
     if not path.exists():
         raise FileNotFoundError(
             f"{name} is not present. ICES {kind_of_unit} are stored, not computed; "
             f"build them with scripts/build_ices_mocs.py --layer "
             f"ICES_{'Areas' if kind_of_unit == 'areas' else 'Ecoregions'} "
-            f"--depth {boundary_depth}"
+            f"--level {boundary_level}"
         )
 
     per: dict[tuple[str, str], list[tuple[int, int]]] = {}
@@ -306,7 +308,7 @@ def _in_ranges(at29: np.ndarray, starts: np.ndarray, ends: np.ndarray) -> np.nda
     return ok & (at29 < ends[j])
 
 
-def _cells_to_units(cell_ids, depth: int, kind_of_unit: str, boundary_depth: int = 10):
+def _cells_to_units(cell_ids, level: int, kind_of_unit: str, boundary_level: int = 10):
     """The one unit each cell belongs to, by whose boundary contains its centre.
 
     A cell's centre lies in exactly one of a set of units that do not overlap, so
@@ -321,13 +323,13 @@ def _cells_to_units(cell_ids, depth: int, kind_of_unit: str, boundary_depth: int
     A boundary cell still belongs to both its neighbours in every sense except
     this one; :func:`units_touching` is the answer where that matters.
     """
-    table = _unit_table(kind_of_unit, boundary_depth)
+    table = _unit_table(kind_of_unit, boundary_level)
     cells = np.asarray(cell_ids, dtype="uint64")
-    # Ranges are depth-29 indices, so a cell finer than the stored boundary falls
+    # Ranges are level-29 indices, so a cell finer than the stored boundary falls
     # inside its ancestor's range and needs no separate boundary set. The answer is
-    # then exactly its ancestor's: a depth-13 query does not resolve the boundary to
-    # 800 m, it still resolves it to the stored depth.
-    at29 = cells << np.uint64(2 * (_MOC_DEPTH - depth))
+    # then exactly its ancestor's: a level-13 query does not resolve the boundary to
+    # 800 m, it still resolves it to the stored level.
+    at29 = cells << np.uint64(2 * (_MOC_LEVEL - level))
 
     out = np.full(cells.size, "", dtype=object)
     unset = np.ones(cells.size, dtype=bool)
@@ -342,16 +344,17 @@ def _cells_to_units(cell_ids, depth: int, kind_of_unit: str, boundary_depth: int
     return out.astype(str)
 
 
-def units_touching(cell_ids, depth: int, kind_of_unit: str, *,
-                   boundary_depth: int = 10) -> list[list[str]]:
+@_was_depth
+def units_touching(cell_ids, level: int, kind_of_unit: str, *,
+                   boundary_level: int = 10) -> list[list[str]]:
     """Every unit whose boundary covers each cell, so shared boundaries are visible.
 
     A cell on the boundary between two areas belongs to both. :func:`cells_to_areas`
     has to pick one; this does not.
     """
-    table = _unit_table(kind_of_unit, boundary_depth)
+    table = _unit_table(kind_of_unit, boundary_level)
     cells = np.asarray(cell_ids, dtype="uint64")
-    at29 = cells << np.uint64(2 * (_MOC_DEPTH - depth))
+    at29 = cells << np.uint64(2 * (_MOC_LEVEL - level))
     found: list[list[str]] = [[] for _ in range(cells.size)]
     for code in sorted({c for c, k in table if k == "covering"}):
         starts, ends = table[(code, "covering")]
@@ -360,27 +363,29 @@ def units_touching(cell_ids, depth: int, kind_of_unit: str, *,
     return found
 
 
-def cells_to_areas(cell_ids: np.ndarray, depth: int, *,
-                   boundary_depth: int = 10) -> np.ndarray:
+@_was_depth
+def cells_to_areas(cell_ids: np.ndarray, level: int, *,
+                   boundary_level: int = 10) -> np.ndarray:
     """The ICES area (``27.3.d.27``) each cell falls in, ``""`` where none does.
 
     Areas, not rectangles, are the unit fisheries advice is given in: a stock
     assessment is for ``27.3.d.27``. Use :func:`parent_area` to roll up.
 
-    ``depth`` is the cells' own depth; ``boundary_depth`` is the depth the
+    ``level`` is the cells' own level; ``boundary_level`` is the level the
     boundaries are stored at, and the finest the answer can be.
     """
-    return _cells_to_units(cell_ids, depth, "areas", boundary_depth)
+    return _cells_to_units(cell_ids, level, "areas", boundary_level)
 
 
-def cells_to_ecoregions(cell_ids: np.ndarray, depth: int, *,
-                        boundary_depth: int = 10) -> np.ndarray:
+@_was_depth
+def cells_to_ecoregions(cell_ids: np.ndarray, level: int, *,
+                        boundary_level: int = 10) -> np.ndarray:
     """The ICES ecoregion each cell falls in, ``""`` where none does.
 
-    ``depth`` is the cells' own depth; ``boundary_depth`` is the depth the
+    ``level`` is the cells' own level; ``boundary_level`` is the level the
     boundaries are stored at, and the finest the answer can be.
     """
-    return _cells_to_units(cell_ids, depth, "ecoregions", boundary_depth)
+    return _cells_to_units(cell_ids, level, "ecoregions", boundary_level)
 
 
 def parent_area(code: str, parts: int) -> str:

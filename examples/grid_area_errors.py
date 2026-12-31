@@ -16,7 +16,7 @@ shoelace - and integrated. Two independent checks keep the method honest:
     come out identical.
 
 HEALPix is reported analytically, because equal area is its defining property
-rather than an estimate: 12 * 4^depth cells partition the ellipsoid exactly.
+rather than an estimate: 12 * 4^level cells partition the ellipsoid exactly.
 The printed ratio of max to min cell area is therefore exactly 1 by construction,
 and the polygon estimate is shown next to it as a check on the method.
 
@@ -190,27 +190,27 @@ def main():
 
         # --- HEALPix WGS84
         total = 4 * np.pi * R_AUTHALIC ** 2
-        for depth in (9, 10):
-            n_cells = 12 * 4 ** depth
+        for level in (9, 10):
+            n_cells = 12 * 4 ** level
             exact = total / n_cells
             got = hn.box_coverage((mid[0], mid[1]),
-                                  (bbox[2] - bbox[0], bbox[3] - bbox[1]), 0.0, depth,
+                                  (bbox[2] - bbox[0], bbox[3] - bbox[1]), 0.0, level,
                                   ellipsoid=ELLIPSOID, flat=True)
             ids = np.asarray(got[0] if isinstance(got, tuple) else got, dtype="uint64")
-            vlon, vlat = hn.vertices(ids, depth, ellipsoid=ELLIPSOID)
+            vlon, vlat = hn.vertices(ids, level, ellipsoid=ELLIPSOID)
             est = polygon_areas(vlon, vlat)
-            grids[f"healpix_depth{depth}"] = {
+            grids[f"healpix_level{level}"] = {
                 "cells": int(ids.size), "min_km2": round(exact / 1e6, 4),
                 "max_km2": round(exact / 1e6, 4), "mean_km2": round(exact / 1e6, 4),
                 "max_over_min": 1.0, "area_cv_pct": 0.0,
-                "note": "equal-area by construction; 12*4^depth cells partition the ellipsoid",
+                "note": "equal-area by construction; 12*4^level cells partition the ellipsoid",
                 "four_vertex_polygon_check": {
                     "mean_km2": round(float(est.mean()) / 1e6, 4),
                     "bias_vs_exact_pct": round(100 * float(est.mean() / exact - 1), 3),
                     "comment": "a 4-corner polygon understates a curved cell; the exact value stands",
                 },
             }
-            print(f"  {'HEALPix depth ' + str(depth):22s} {ids.size:7d} cells  "
+            print(f"  {'HEALPix level ' + str(level):22s} {ids.size:7d} cells  "
                   f"{exact/1e6:9.3f}..{exact/1e6:<9.3f} km2  max/min  1.000000  CV  0.0000%")
 
         # --- what the equal-area assumption costs on each grid

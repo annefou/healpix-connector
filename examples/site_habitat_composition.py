@@ -11,9 +11,9 @@ made of, and how much of each - built the way a DGGS lets you build it:
 
 It also shows the two things that make the answer honest rather than merely
 available: the site's area is *bounded* (interior cells to covering cells, a
-bracket that narrows with depth) instead of asserted, and the class fractions
-roll up the hierarchy exactly, so a composition at depth 10 and the same
-composition rolled from depth 12 agree.
+bracket that narrows with level) instead of asserted, and the class fractions
+roll up the hierarchy exactly, so a composition at level 10 and the same
+composition rolled from level 12 agree.
 
 **On the data.** Every public route to Natura 2000 geometry and to the EUNIS
 habitat raster was unreachable when this was written, on 25 December 2026:
@@ -49,7 +49,7 @@ from bmd_celtic_sea_grids import needed_oversample
 
 OUT = Path(__file__).parent / "results"
 RES = 1 / 120            # the EUNIS COG is ~100 m; 30 arcsec keeps this quick
-DEPTH = 10
+LEVEL = 10
 FINER = 12
 
 # A stand-in legend, shaped like EUNIS's: a code and a name per class.
@@ -120,28 +120,28 @@ def main():
     src = args.habitat or "synthetic"
 
     site_doc = json.loads(Path(args.sites).read_text()) if args.sites else synthetic_site(BOX)
-    found = sites.from_geojson(site_doc, DEPTH)
+    found = sites.from_geojson(site_doc, LEVEL)
     print(f"{len(found)} site(s) from {args.sites or 'a synthetic polygon with a hole'}")
 
     report = {"data": {"habitat": src, "sites": args.sites or "synthetic",
                        "blocked": None if args.sites else
                        "every public route to Natura 2000 and EUNIS was unreachable; "
                        "see this script's docstring"},
-              "depth": DEPTH, "cell_area_km2": round(cell_area_m2(DEPTH) / 1e6, 4),
+              "level": LEVEL, "cell_area_km2": round(cell_area_m2(LEVEL) / 1e6, 4),
               "sites": {}}
 
-    # the binner refuses a depth whose cells are under ten samples wide and names
+    # the binner refuses a level whose cells are under ten samples wide and names
     # the factor it needs, so take it from there rather than guessing
     s_fine = needed_oversample(FINER, RES, (BOX[1] + BOX[3]) / 2)
     fine = bin_categories_to_cells(codes, lon, lat, FINER, RES, oversample=s_fine)
-    at_depth = bin_categories_to_cells(codes, lon, lat, DEPTH, RES, oversample=s_fine)
-    rolled = coarsen_categories(fine, DEPTH)
-    print(f"habitat: {at_depth.classes.size} classes, {at_depth.n_cells} cells at depth {DEPTH}; "
-          f"also built at depth {FINER} ({fine.n_cells} cells, oversample {s_fine}) and rolled up")
+    at_level = bin_categories_to_cells(codes, lon, lat, LEVEL, RES, oversample=s_fine)
+    rolled = coarsen_categories(fine, LEVEL)
+    print(f"habitat: {at_level.classes.size} classes, {at_level.n_cells} cells at level {LEVEL}; "
+          f"also built at level {FINER} ({fine.n_cells} cells, oversample {s_fine}) and rolled up")
 
     for s in found:
         lo, hi = s.area_bounds_km2()
-        direct, n = composition(at_depth, s.cell_ids, legend)
+        direct, n = composition(at_level, s.cell_ids, legend)
         via_rollup, _ = composition(rolled, s.cell_ids, legend)
         agree = max(abs(direct[k] - via_rollup.get(k, 0.0)) for k in direct)
 
@@ -151,23 +151,23 @@ def main():
         print(f"    habitat composition over {n} cells:")
         for name, frac in direct.items():
             print(f"      {name:18s} {100*frac:6.2f}%")
-        print(f"    rolled up from depth {FINER} instead: agrees to {agree:.2e}")
+        print(f"    rolled up from level {FINER} instead: agrees to {agree:.2e}")
 
-        bounds_by_depth = {}
-        for d in (DEPTH - 2, DEPTH, DEPTH + 2):
+        bounds_by_level = {}
+        for d in (LEVEL - 2, LEVEL, LEVEL + 2):
             (sd,) = sites.from_geojson(site_doc, d)[:1] or (None,)
             a, b = sd.area_bounds_km2()
-            bounds_by_depth[d] = {"lower_km2": round(a, 3), "upper_km2": round(b, 3),
+            bounds_by_level[d] = {"lower_km2": round(a, 3), "upper_km2": round(b, 3),
                                   "bracket_km2": round(b - a, 3), "cells": sd.n_cells}
-        print(f"    area bracket by depth: "
-              + ", ".join(f"d{d}: {v['bracket_km2']:.2f} km2" for d, v in bounds_by_depth.items()))
+        print(f"    area bracket by level: "
+              + ", ".join(f"d{d}: {v['bracket_km2']:.2f} km2" for d, v in bounds_by_level.items()))
 
         report["sites"][s.site_id] = {
             "name": s.name, "cells_covering": s.n_cells, "cells_interior": int(s.interior.size),
             "area_lower_km2": round(lo, 3), "area_upper_km2": round(hi, 3),
             "composition_fraction": {k: round(v, 6) for k, v in direct.items()},
             "composition_from_rollup_max_abs_diff": float(f"{agree:.3e}"),
-            "area_bracket_by_depth": bounds_by_depth,
+            "area_bracket_by_level": bounds_by_level,
         }
 
     path = OUT / "site_habitat_composition.json"

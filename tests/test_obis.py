@@ -82,7 +82,7 @@ def test_pages_follow_the_cursor_not_an_offset():
 
 
 def test_to_cells_marks_records_whose_uncertainty_is_unknown():
-    rows = obis.to_cells([obis.normalise(FIX)], depth=8)
+    rows = obis.to_cells([obis.normalise(FIX)], level=8)
     assert rows[0]["cell"] >= 0 and rows[0]["footprint_known"] is False
     assert rows[0]["footprint_cells"] == [rows[0]["cell"]]
 

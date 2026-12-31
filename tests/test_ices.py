@@ -106,9 +106,9 @@ def test_the_cell_bracket_contains_the_true_area():
     from healpix_connector.conventions import cell_area_m2
 
     truth = ices.rectangle_area_km2("39F1")
-    for depth in (9, 10, 11):
-        covering, interior = ices.rectangle_cells("39F1", depth)
-        area = cell_area_m2(depth) / 1e6
+    for level in (9, 10, 11):
+        covering, interior = ices.rectangle_cells("39F1", level)
+        area = cell_area_m2(level) / 1e6
         assert interior.size * area <= truth <= covering.size * area
 
 
@@ -137,8 +137,8 @@ def test_cells_outside_the_grid_get_an_empty_name_rather_than_raising():
 class _Stats:
     """The parts of CellStats that aggregate reads."""
 
-    def __init__(self, depth, cell_ids, mean, coverage):
-        self.depth = depth
+    def __init__(self, level, cell_ids, mean, coverage):
+        self.level = level
         self.cell_ids = np.asarray(cell_ids, dtype="uint64")
         self.mean = np.asarray(mean, dtype=float)
         self.coverage = np.asarray(coverage, dtype=float)
@@ -190,16 +190,16 @@ def test_cells_to_rectangles_works_west_of_greenwich():
     """
     lons = np.array([-40.0, -20.0, -7.5, -0.5, 0.5, 20.0, 60.0])
     lats = np.full(lons.size, 50.0)
-    depth = 10
+    level = 10
     cells = np.asarray(
-        nested.lonlat_to_healpix(lons, lats, np.uint8(depth), ellipsoid=ELLIPSOID),
+        nested.lonlat_to_healpix(lons, lats, np.uint8(level), ellipsoid=ELLIPSOID),
         dtype="uint64",
     )
-    got = ices.cells_to_rectangles(cells, depth)
+    got = ices.cells_to_rectangles(cells, level)
     assert "" not in got.tolist(), f"empty names for {lons[got == '']}"
 
     # Each cell's own centre decides, so compare against the centre, not the input.
-    clon, clat = nested.healpix_to_lonlat(cells, np.uint8(depth), ellipsoid=ELLIPSOID)
+    clon, clat = nested.healpix_to_lonlat(cells, np.uint8(level), ellipsoid=ELLIPSOID)
     clon = np.asarray(clon, dtype=float)
     clon = np.where(clon > 180.0, clon - 360.0, clon)
     expected = [ices.rectangle_name(float(a), float(b)) for a, b in zip(clon, np.asarray(clat))]
@@ -231,17 +231,17 @@ def test_rectangle_name_agrees_with_cells_to_rectangles_unwrapped():
     """
     lons = np.array([-40.0, -7.5, -0.5, 0.5, 20.0])
     lats = np.full(lons.size, 50.0)
-    depth = 10
+    level = 10
     cells = np.asarray(
-        nested.lonlat_to_healpix(lons, lats, np.uint8(depth), ellipsoid=ELLIPSOID),
+        nested.lonlat_to_healpix(lons, lats, np.uint8(level), ellipsoid=ELLIPSOID),
         dtype="uint64",
     )
-    clon, clat = nested.healpix_to_lonlat(cells, np.uint8(depth), ellipsoid=ELLIPSOID)
+    clon, clat = nested.healpix_to_lonlat(cells, np.uint8(level), ellipsoid=ELLIPSOID)
     direct = [
         ices.rectangle_name(float(a), float(b))
         for a, b in zip(np.asarray(clon, dtype=float), np.asarray(clat, dtype=float))
     ]
-    assert ices.cells_to_rectangles(cells, depth).tolist() == direct
+    assert ices.cells_to_rectangles(cells, level).tolist() == direct
 
 
 def test_rectangle_name_still_rejects_a_longitude_off_the_grid():
@@ -257,7 +257,7 @@ def test_rectangle_name_still_rejects_a_longitude_off_the_grid():
 
 # --- areas and ecoregions ------------------------------------------------
 
-# (lon, lat, ICES area, ICES ecoregion) for positions whose depth-10 cell touches
+# (lon, lat, ICES area, ICES ecoregion) for positions whose level-10 cell touches
 # exactly one area and one ecoregion, so the expected value is the geometry's
 # answer and not a tie-break's. The first draft used (-3.0, 45.0), which sits on
 # the 27.8.b / 27.8.d.2 line at 3W: its cell centre falls at -3.037 and so lies in
@@ -271,11 +271,11 @@ UNIT_POINTS = [
 ]
 
 
-def _cells_at(points, depth=10):
+def _cells_at(points, level=10):
     lons = np.array([p[0] for p in points], dtype=float)
     lats = np.array([p[1] for p in points], dtype=float)
     return np.asarray(
-        nested.lonlat_to_healpix(lons, lats, np.uint8(depth), ellipsoid=ELLIPSOID),
+        nested.lonlat_to_healpix(lons, lats, np.uint8(level), ellipsoid=ELLIPSOID),
         dtype="uint64",
     )
 
@@ -312,15 +312,15 @@ def test_units_touching_reports_every_unit_on_a_shared_boundary():
     If nothing ever did, the fallback in `_cells_to_units` would be dead code and
     the ambiguity it documents would not exist.
     """
-    depth = 10
+    level = 10
     cells = np.asarray(
         nested.lonlat_to_healpix(
             np.linspace(-12.0, 30.0, 400), np.full(400, 56.0),
-            np.uint8(depth), ellipsoid=ELLIPSOID,
+            np.uint8(level), ellipsoid=ELLIPSOID,
         ),
         dtype="uint64",
     )
-    touching = ices.units_touching(cells, depth, "ecoregions")
+    touching = ices.units_touching(cells, level, "ecoregions")
     assert max(len(t) for t in touching) >= 2, "no shared-boundary cell found"
 
 
@@ -397,18 +397,18 @@ def test_the_assignment_does_not_simply_follow_the_alphabet():
     assigned to the one that sorts *later*. Under the old rule that number is
     zero by construction.
     """
-    depth = 10
+    level = 10
     # A grid rather than a transect: a line can miss every shared boundary, and two
     # chosen by hand did -- both found cells touching one ecoregion and none
     # touching two, so the test passed on nothing at all.
     glon, glat = np.meshgrid(np.linspace(-14.0, 12.0, 90), np.linspace(44.0, 62.0, 90))
     cells = np.unique(np.asarray(
         nested.lonlat_to_healpix(glon.ravel(), glat.ravel(),
-                                 np.uint8(depth), ellipsoid=ELLIPSOID),
+                                 np.uint8(level), ellipsoid=ELLIPSOID),
         dtype="uint64"))
 
-    assigned = ices.cells_to_ecoregions(cells, depth)
-    touching = ices.units_touching(cells, depth, "ecoregions")
+    assigned = ices.cells_to_ecoregions(cells, level)
+    touching = ices.units_touching(cells, level, "ecoregions")
 
     later = 0
     shared = 0

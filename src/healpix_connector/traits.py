@@ -36,7 +36,7 @@ from pathlib import Path
 import numpy as np
 from healpix_geo import nested as _nested
 
-from .conventions import ELLIPSOID
+from .conventions import ELLIPSOID, _was_depth
 
 #: Ancillary ``DataName`` values worth lifting onto the trait record. TRY ships
 #: many more; these are the ones that place and contextualise a measurement.
@@ -62,6 +62,7 @@ REQUIRED = (
 )
 
 
+@_was_depth
 @dataclass(frozen=True)
 class TraitTable:
     """Trait measurements from one TRY request, each with its ancillary context.
@@ -71,7 +72,7 @@ class TraitTable:
     """
 
     request_id: str | None
-    depth: int | None
+    level: int | None
     records: list[dict] = field(repr=False)
     traits: dict = field(default_factory=dict)
     n_ancillary_rows: int = 0
@@ -137,10 +138,11 @@ def _rows(path):
     yield from reader
 
 
-def read(path, *, depth: int | None = None, request_id: str | None = None) -> TraitTable:
+@_was_depth
+def read(path, *, level: int | None = None, request_id: str | None = None) -> TraitTable:
     """Read a TRY export, gathering each observation's ancillary rows onto it.
 
-    ``depth`` places every measurement that has a coordinate pair, on the WGS84
+    ``level`` places every measurement that has a coordinate pair, on the WGS84
     ellipsoid in NESTED order. Without it no cell is computed and ``cell`` is
     None throughout.
     """
@@ -213,8 +215,8 @@ def read(path, *, depth: int | None = None, request_id: str | None = None) -> Tr
             rec[k] = v
         records.append(rec)
 
-    if depth is not None:
-        _place(records, depth)
+    if level is not None:
+        _place(records, level)
 
     traits = {}
     for r in records:
@@ -225,14 +227,14 @@ def read(path, *, depth: int | None = None, request_id: str | None = None) -> Tr
 
     return TraitTable(
         request_id=request_id,
-        depth=depth,
+        level=level,
         records=records,
         traits=traits,
         n_ancillary_rows=n_anc,
     )
 
 
-def _place(records: list[dict], depth: int) -> None:
+def _place(records: list[dict], level: int) -> None:
     """Set ``cell`` on every record that has a usable coordinate pair."""
     idx, lons, lats = [], [], []
     for i, r in enumerate(records):
@@ -249,7 +251,7 @@ def _place(records: list[dict], depth: int) -> None:
     cells = _nested.lonlat_to_healpix(
         np.asarray(lons, dtype="float64"),
         np.asarray(lats, dtype="float64"),
-        np.uint8(depth),
+        np.uint8(level),
         ellipsoid=ELLIPSOID,
     )
     for i, c in zip(idx, np.asarray(cells, dtype=np.uint64)):

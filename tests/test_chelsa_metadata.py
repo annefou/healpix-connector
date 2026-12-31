@@ -31,7 +31,7 @@ def test_dataset_declares_grid4earth_dggs_convention():
 
 def test_dataset_carries_layer3_fields():
     a = small_dataset().attrs
-    assert a["support_depth"] == 8
+    assert a["support_level"] == 8
     assert a["valid_time"] == "climatology"
     assert a["climatology_bounds"] == ["1981-01-01", "2010-12-31"]
     assert a["source_doi"] == "10.16904/envidat.228"

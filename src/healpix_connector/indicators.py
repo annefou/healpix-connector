@@ -24,7 +24,7 @@ interchangeable:
   gives an interval so wide it says nothing useful, and policy reporting needs a
   figure somebody can defend rather than one nobody can contradict.
 
-Both narrow as depth rises, because a boundary's ambiguity is the cells it
+Both narrow as level rises, because a boundary's ambiguity is the cells it
 crosses and those get smaller.
 
 **This module says nothing about sampling bias.** Equal-area cells make *area*
@@ -38,25 +38,26 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .conventions import cell_area_m2
+from .conventions import _warn_depth, _was_depth, cell_area_m2
 
 #: Which of a site's three cell sets stands for "the region" in a ratio.
 #: ``centre`` is the measured-best area estimator (see ``sites.Site.area_km2``).
 BASES = ("interior", "centre", "covering")
 
 
+@_was_depth
 @dataclass(frozen=True)
 class AreaShare:
     """The share of ``region`` that lies in ``subset``, with bounds.
 
     Counts are cells, so every area is an exact multiple of the cell area at
-    ``depth``. ``share`` is the best estimate; ``share_bounds`` is the interval
+    ``level``. ``share`` is the best estimate; ``share_bounds`` is the interval
     the subset's own boundary allows.
     """
 
     region: str
     subset: str
-    depth: int
+    level: int
     basis: str
     n_region: int
     n_in: int
@@ -67,8 +68,8 @@ class AreaShare:
 
     @property
     def cell_area_km2(self) -> float:
-        """Area of one cell at ``depth``, in km2."""
-        return cell_area_m2(self.depth) / 1e6
+        """Area of one cell at ``level``, in km2."""
+        return cell_area_m2(self.level) / 1e6
 
     @property
     def region_area_km2(self) -> float:
@@ -131,7 +132,7 @@ class AreaShare:
         return {
             "region": self.region,
             "subset": self.subset,
-            "depth": self.depth,
+            "level": self.level,
             "basis": self.basis,
             "cell_area_km2": self.cell_area_km2,
             "region_area_km2": self.region_area_km2,
@@ -149,7 +150,7 @@ class AreaShare:
 
 
 def _triple(x, basis: str):
-    """(certain, best, possible) cell sets, and the depth, from a Site or array.
+    """(certain, best, possible) cell sets, and the level, from a Site or array.
 
     A bare array carries no boundary information, so all three are the same set
     and the bounds collapse onto the estimate. That is honest rather than
@@ -158,49 +159,50 @@ def _triple(x, basis: str):
     """
     if hasattr(x, "cell_ids") and hasattr(x, "interior") and hasattr(x, "centre"):
         best = {"interior": x.interior, "centre": x.centre, "covering": x.cell_ids}[basis]
-        return np.asarray(x.interior), np.asarray(best), np.asarray(x.cell_ids), int(x.depth)
+        return np.asarray(x.interior), np.asarray(best), np.asarray(x.cell_ids), int(x.level)
     if isinstance(x, (list, tuple)) and x and hasattr(x[0], "cell_ids"):
-        depths = {int(s.depth) for s in x}
-        if len(depths) != 1:
-            raise ValueError(f"sites are at different depths: {sorted(depths)}")
+        levels = {int(s.level) for s in x}
+        if len(levels) != 1:
+            raise ValueError(f"sites are at different levels: {sorted(levels)}")
         cat = lambda attr: np.unique(np.concatenate([np.asarray(getattr(s, attr)) for s in x]))
         best = {"interior": cat("interior"), "centre": cat("centre"),
                 "covering": cat("cell_ids")}[basis]
-        return cat("interior"), best, cat("cell_ids"), depths.pop()
+        return cat("interior"), best, cat("cell_ids"), levels.pop()
     a = np.unique(np.asarray(x, dtype=np.uint64))
     return a, a, a, -1
 
 
-def area_share(region, subset, *, depth: int | None = None, basis: str = "centre",
+@_was_depth
+def area_share(region, subset, *, level: int | None = None, basis: str = "centre",
                region_name: str = "region", subset_name: str = "subset") -> AreaShare:
     """What share of ``region`` lies in ``subset``.
 
     Each argument is a ``sites.Site``, a list of them, or a plain array of cell
-    ids. ``depth`` is required only when both are plain arrays, which carry none.
+    ids. ``level`` is required only when both are plain arrays, which carry none.
     """
     if basis not in BASES:
         raise ValueError(f"basis must be one of {BASES}, got {basis!r}")
 
-    r_lo, r_best, r_hi, r_depth = _triple(region, basis)
-    s_lo, _s_best, s_hi, s_depth = _triple(subset, basis)
+    r_lo, r_best, r_hi, r_level = _triple(region, basis)
+    s_lo, _s_best, s_hi, s_level = _triple(subset, basis)
 
-    depths = {d for d in (r_depth, s_depth, depth) if d is not None and d >= 0}
-    if not depths:
+    levels = {d for d in (r_level, s_level, level) if d is not None and d >= 0}
+    if not levels:
         raise ValueError(
-            "depth is unknown: pass depth= when both region and subset are plain "
-            "cell arrays, since an array of ids does not say which depth it is at"
+            "level is unknown: pass level= when both region and subset are plain "
+            "cell arrays, since an array of ids does not say which level it is at"
         )
-    if len(depths) > 1:
+    if len(levels) > 1:
         raise ValueError(
-            f"region, subset and depth disagree: {sorted(depths)}. Cell ids at "
-            f"different depths are different index spaces and must not be mixed"
+            f"region, subset and level disagree: {sorted(levels)}. Cell ids at "
+            f"different levels are different index spaces and must not be mixed"
         )
-    d = depths.pop()
+    d = levels.pop()
 
     return AreaShare(
         region=region_name,
         subset=subset_name,
-        depth=d,
+        level=d,
         basis=basis,
         n_region=int(r_best.size),
         # Best estimate: the region's chosen basis against the subset's.
@@ -213,31 +215,39 @@ def area_share(region, subset, *, depth: int | None = None, basis: str = "centre
     )
 
 
-def to_depth(cell_ids, from_depth: int, to_depth_: int) -> np.ndarray:
-    """The same area at a coarser depth, by bit shift.
+@_was_depth
+def to_level(cell_ids, from_level: int, to_level_: int) -> np.ndarray:
+    """The same area at a coarser level, by bit shift.
 
-    ``parent = cell >> 2 * (from_depth - to_depth)`` in NESTED order, which needs
+    ``parent = cell >> 2 * (from_level - to_level)`` in NESTED order, which needs
     no coordinates and no lookup. Coarsening a *set* is not lossless: a parent
     appears if any one of its children does, so the coarse set covers at least
     the fine one. Refining is refused, because the children a coarse cell would
     gain were never in the set.
     """
-    if to_depth_ > from_depth:
+    if to_level_ > from_level:
         raise ValueError(
-            f"cannot refine a cell set from depth {from_depth} to {to_depth_}: "
+            f"cannot refine a cell set from level {from_level} to {to_level_}: "
             f"a coarse cell does not say which of its children are in the set"
         )
     a = np.asarray(cell_ids, dtype=np.uint64)
-    if to_depth_ == from_depth:
+    if to_level_ == from_level:
         return np.unique(a)
-    return np.unique(a >> np.uint64(2 * (from_depth - to_depth_)))
+    return np.unique(a >> np.uint64(2 * (from_level - to_level_)))
 
 
+def to_depth(cell_ids, from_level: int, to_level_: int) -> np.ndarray:
+    """Old name of :func:`to_level`."""
+    _warn_depth("to_depth", "to_level")
+    return to_level(cell_ids, from_level, to_level_)
+
+
+@_was_depth
 @dataclass(frozen=True)
 class Change:
     """What changed between two states of the same area, in cells and km2."""
 
-    depth: int
+    level: int
     before_name: str
     after_name: str
     gained: np.ndarray
@@ -246,8 +256,8 @@ class Change:
 
     @property
     def cell_area_km2(self) -> float:
-        """Area of one cell at ``depth``, in km2."""
-        return cell_area_m2(self.depth) / 1e6
+        """Area of one cell at ``level``, in km2."""
+        return cell_area_m2(self.level) / 1e6
 
     @property
     def net_cells(self) -> int:
@@ -256,14 +266,14 @@ class Change:
 
     @property
     def net_km2(self) -> float:
-        """Area gained minus area lost, in km2, at this depth."""
+        """Area gained minus area lost, in km2, at this level."""
         return self.net_cells * self.cell_area_km2
 
     def as_dict(self) -> dict:
         """A flat record of counts and areas, for a result file or a report row."""
         a = self.cell_area_km2
         return {
-            "depth": self.depth,
+            "level": self.level,
             "before": self.before_name,
             "after": self.after_name,
             "gained_cells": int(self.gained.size),
@@ -275,27 +285,34 @@ class Change:
             "net_km2": self.net_km2,
         }
 
-    def at_depth(self, depth: int) -> "Change":
-        """The same change reported at a coarser depth.
+    @_was_depth
+    def at_level(self, level: int) -> "Change":
+        """The same change reported at a coarser level.
 
         Each of the three sets is coarsened independently, so a parent can appear
         in more than one of them: a cell gained and a neighbouring cell lost roll
         up into the same parent, which is then both gained and lost. That is the
         truthful answer -- something changed in both directions inside that
-        parent -- and it is why ``net_km2`` at a coarse depth is not the net at a
-        fine one. Report the depth alongside the number.
+        parent -- and it is why ``net_km2`` at a coarse level is not the net at a
+        fine one. Report the level alongside the number.
         """
         return Change(
-            depth=depth,
+            level=level,
             before_name=self.before_name,
             after_name=self.after_name,
-            gained=to_depth(self.gained, self.depth, depth),
-            lost=to_depth(self.lost, self.depth, depth),
-            retained=to_depth(self.retained, self.depth, depth),
+            gained=to_level(self.gained, self.level, level),
+            lost=to_level(self.lost, self.level, level),
+            retained=to_level(self.retained, self.level, level),
         )
 
+    def at_depth(self, level: int, **kwargs):
+        """Old name of :meth:`at_level`."""
+        _warn_depth("at_depth", "at_level")
+        return self.at_level(level, **kwargs)
 
-def change(before, after, *, depth: int | None = None, basis: str = "centre",
+
+@_was_depth
+def change(before, after, *, level: int | None = None, basis: str = "centre",
            before_name: str = "before", after_name: str = "after") -> Change:
     """Cells gained, lost and retained between two states of the same area.
 
@@ -303,16 +320,16 @@ def change(before, after, *, depth: int | None = None, basis: str = "centre",
     :func:`area_share`. The comparison is on the chosen ``basis`` only: a cell is
     in a state or it is not, so nothing is partly gained.
     """
-    _, b, _, b_depth = _triple(before, basis)
-    _, a, _, a_depth = _triple(after, basis)
-    depths = {d for d in (b_depth, a_depth, depth) if d is not None and d >= 0}
-    if not depths:
-        raise ValueError("depth is unknown: pass depth= when both states are plain arrays")
-    if len(depths) > 1:
-        raise ValueError(f"the two states are at different depths: {sorted(depths)}")
-    d = depths.pop()
+    _, b, _, b_level = _triple(before, basis)
+    _, a, _, a_level = _triple(after, basis)
+    levels = {d for d in (b_level, a_level, level) if d is not None and d >= 0}
+    if not levels:
+        raise ValueError("level is unknown: pass level= when both states are plain arrays")
+    if len(levels) > 1:
+        raise ValueError(f"the two states are at different levels: {sorted(levels)}")
+    d = levels.pop()
     return Change(
-        depth=d,
+        level=d,
         before_name=before_name,
         after_name=after_name,
         gained=np.setdiff1d(a, b, assume_unique=True),

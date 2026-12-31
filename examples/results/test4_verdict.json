@@ -1,6 +1,6 @@
 {
   "question": "Do the study's hotspots hold under a projected 2030s climate?",
-  "study": "annefou/sdm-hotspot-spatial-effort (museum strategy, nside 256 = depth 8)",
+  "study": "annefou/sdm-hotspot-spatial-effort (museum strategy, nside 256 = level 8)",
   "source": {
     "name": "Climate DT (DestinE)",
     "model": "IFS-NEMO",
@@ -9,7 +9,7 @@
     "type": "fc",
     "resolution": "standard",
     "access": "Polytope polytope.lumi.apps.dte.destination-earth.eu, collection destination-earth",
-    "grid": "HEALPix depth 7 (nside 128), NESTED, on a sphere",
+    "grid": "HEALPix level 7 (nside 128), NESTED, on a sphere",
     "converter": "healpix-convert ClimateDTConverter"
   },
   "produced_by": {
@@ -31,7 +31,7 @@
       "2020-2029",
       "2030-2039"
     ],
-    "support": "each depth-8 study cell inherits its depth-7 source cell (~51 km), twice its own width",
+    "support": "each level-8 study cell inherits its level-7 source cell (~51 km), twice its own width",
     "covariates": [
       "bio1",
       "bio4",

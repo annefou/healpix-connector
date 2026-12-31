@@ -48,7 +48,7 @@ def main() -> None:
     x, y = _to_projected(EEA_CRS, np.array([r["decimalLongitude"] for r in kept]),
                          np.array([r["decimalLatitude"] for r in kept]))
 
-    grids = {"HEALPix depth 10": lambda: c.at_depth(10)}
+    grids = {"HEALPix level 10": lambda: c.at_level(10)}
     eea = {f"EEA {m // 1000} km": ReportingGrid.eea(float(m), BBOX) for m in (10_000, 1_000)}
     for name, grid in eea.items():
         # the 1 km range would list millions of squares for the vaguest records

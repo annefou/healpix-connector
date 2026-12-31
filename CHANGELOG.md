@@ -5,6 +5,12 @@ version may change the public API.
 
 ## Unreleased
 
+### Changed
+- The size of HEALPix cells is now called `level` everywhere, instead of `depth`, as agreed in GRID4EARTH: `Cube.at_level`, `cell_area_m2(level=8)`, `cube.level`, `MAX_LEVEL`, `indicators.to_level`.
+- The old names of functions, arguments and attributes still work, with a `DeprecationWarning`. They will be removed in 1.0.
+- Keys in results have changed without an old name: `"level"` instead of `"depth"` in the rows of `to_cells`, and `source_level` and `sampled_at_level` in the provenance.
+- Cubes and stores written by earlier versions still open. The other way round, version 0.8 cannot read a cube written from now on.
+
 ### Fixed
 - Example `natura2000_site_counts.py`: the three 10 km squares around the site hold 47,896 GBIF records, not 29,576. The records read did not cover those squares completely. GBIF is now asked for their total. The counts in the site and in the 1 km squares were complete.
 

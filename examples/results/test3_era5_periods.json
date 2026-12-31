@@ -1,6 +1,6 @@
 {
   "nside": 256,
-  "depth": 8,
+  "level": 8,
   "periods": {
     "1981-2010": {
       "support_m": 24419,

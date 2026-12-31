@@ -80,7 +80,7 @@ from healpix_connector.region import Region
 # 53N so Lough Derg is inside, which gives reachability something to exclude:
 # the lake is open water, but not water reached from the sea.
 BBOX = (-11.0, 48.0, -4.0, 53.0)
-DEPTH = 10
+LEVEL = 10
 SEED = (-7.5, 50.0)              # open Celtic Sea: the basin to keep
 NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/"
 # Ocean *and* lakes: both are open water for `open_fraction`, and telling them apart
@@ -114,16 +114,16 @@ def main() -> None:
     args = ap.parse_args()
     cache = Path(args.cache) if args.cache else Path(__file__).parent / "results" / "cache"
 
-    report: dict = {"bbox": BBOX, "depth": DEPTH, "seed": SEED, "ellipsoid": ELLIPSOID}
+    report: dict = {"bbox": BBOX, "level": LEVEL, "seed": SEED, "ellipsoid": ELLIPSOID}
 
     # ---------------------------------------------------------------- the sea
     polys = open_water_polygons(cache)
     west, south, east, north = BBOX
     ring = np.array([[west, south], [east, south], [east, north], [west, north]])
-    cells, _, _ = hn.polygon_coverage(ring, np.uint8(DEPTH), ellipsoid=ELLIPSOID, flat=True)
+    cells, _, _ = hn.polygon_coverage(ring, np.uint8(LEVEL), ellipsoid=ELLIPSOID, flat=True)
     cells = np.asarray(cells, dtype="uint64")
-    levels = np.full(cells.size, DEPTH, dtype="uint8")
-    cell_km2 = cell_area_m2(DEPTH) / 1e6
+    levels = np.full(cells.size, LEVEL, dtype="uint8")
+    cell_km2 = cell_area_m2(LEVEL) / 1e6
 
     t = time.perf_counter()
     frac = open_fraction_from_polygons(
@@ -133,7 +133,7 @@ def main() -> None:
 
     wet = frac > 0
     coastal = (frac > 0) & (frac < 1.0)
-    print(f"Region {BBOX}, depth {DEPTH}, {cells.size} cells of {cell_km2:.3f} km2\n")
+    print(f"Region {BBOX}, level {LEVEL}, {cells.size} cells of {cell_km2:.3f} km2\n")
     print(f"open fraction      {t_open:6.2f} s")
     print(f"  all sea          {int((frac >= 1.0).sum()):>6}")
     print(f"  part sea (coast) {int(coastal.sum()):>6}")
@@ -193,7 +193,7 @@ def main() -> None:
     print("\n--- OBIS records against the reachable sea ---")
     region = Region.from_bbox(*BBOX)
     res = obis.search(region, filters={"startdate": "2020-01-01", "enddate": "2020-06-30"})
-    rows = obis.to_cells(res.records, DEPTH)
+    rows = obis.to_cells(res.records, LEVEL)
     print(f"{len(rows)} records in {BBOX}, first half of 2020")
 
     # Index every record's cell against the three classes.
@@ -254,7 +254,7 @@ def main() -> None:
     }
 
     # ---------------------------------------- deliver the basin to ICES rectangles
-    names = ices.cells_to_rectangles(w_cells[reach], DEPTH)
+    names = ices.cells_to_rectangles(w_cells[reach], LEVEL)
     inside = names[names != ""]
     uniq, counts = np.unique(inside, return_counts=True)
     print(f"\nreachable basin spans {uniq.size} ICES statistical rectangles")

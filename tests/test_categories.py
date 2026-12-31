@@ -112,12 +112,12 @@ def test_the_shape_check_matches_the_continuous_reduction():
 # -------------------------------------------------------- the exact roll-up
 
 
-def test_coarsening_fractions_equals_binning_at_the_coarse_depth():
+def test_coarsening_fractions_equals_binning_at_the_coarse_level():
     codes, lon, lat = _blocks()
     fine = bin_categories_to_cells(codes, lon, lat, 9, RES, oversample=4)
-    for depth in (8, 7, 6):
-        direct = bin_categories_to_cells(codes, lon, lat, depth, RES, oversample=4)
-        rolled = coarsen_categories(fine, depth)
+    for level in (8, 7, 6):
+        direct = bin_categories_to_cells(codes, lon, lat, level, RES, oversample=4)
+        rolled = coarsen_categories(fine, level)
         assert np.array_equal(rolled.cell_ids, direct.cell_ids)
         assert np.array_equal(rolled.classes, direct.classes)
         for code in direct.classes:
@@ -126,7 +126,7 @@ def test_coarsening_fractions_equals_binning_at_the_coarse_depth():
         assert np.allclose(rolled.coverage, direct.coverage, rtol=1e-12, atol=0)
 
 
-def test_rolling_up_one_depth_at_a_time_matches_going_straight_there():
+def test_rolling_up_one_level_at_a_time_matches_going_straight_there():
     codes, lon, lat = _blocks()
     fine = bin_categories_to_cells(codes, lon, lat, 9, RES, oversample=4)
     step = coarsen_categories(coarsen_categories(fine, 8), 7)
@@ -161,7 +161,7 @@ def test_a_majority_vote_of_the_children_is_a_different_answer():
 def test_coarsen_categories_refuses_to_go_finer():
     codes, lon, lat = _blocks()
     fine = bin_categories_to_cells(codes, lon, lat, 9, RES, oversample=2)
-    with pytest.raises(ValueError, match="coarser depth"):
+    with pytest.raises(ValueError, match="coarser level"):
         coarsen_categories(fine, 10)
     assert coarsen_categories(fine, 9) is fine
 

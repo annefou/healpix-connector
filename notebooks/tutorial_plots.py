@@ -62,24 +62,24 @@ def basemap(ax=None, extent=None, figsize=(7, 6), title=None, projection=None):
     return ax
 
 
-def cell_polygons(cell_ids, depth):
+def cell_polygons(cell_ids, level):
     """(n, 4, 2) lon/lat corners, ready for a PolyCollection.
 
     Cells crossing the antimeridian are dropped rather than drawn wrong; none
     of the tutorial regions contain any.
     """
     ids = np.asarray(cell_ids, dtype="uint64")
-    v = np.asarray(hn.vertices(ids, np.uint8(depth), ellipsoid=ELLIPSOID))
+    v = np.asarray(hn.vertices(ids, np.uint8(level), ellipsoid=ELLIPSOID))
     lon, lat = wrap180(v[0]), np.asarray(v[1], dtype=float)
     polys = np.stack([lon, lat], axis=-1)            # (n, 4, 2)
     sane = (polys[:, :, 0].max(axis=1) - polys[:, :, 0].min(axis=1)) < 180.0
     return polys[sane], sane
 
 
-def draw_cells(ax, cell_ids, depth, values=None, cmap="viridis", label=None,
+def draw_cells(ax, cell_ids, level, values=None, cmap="viridis", label=None,
                edgecolor="none", linewidth=0.2, alpha=1.0, vmin=None, vmax=None):
     """Draw cells as their true polygons, optionally coloured by `values`."""
-    polys, sane = cell_polygons(cell_ids, depth)
+    polys, sane = cell_polygons(cell_ids, level)
     kw = dict(transform=PLATE, edgecolor=edgecolor, linewidth=linewidth,
               alpha=alpha, zorder=2)
     if values is None:

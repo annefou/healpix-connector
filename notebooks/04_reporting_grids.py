@@ -47,16 +47,16 @@ from healpix_connector.sources.geotiff import read_window
 
 # %%
 BBOX = (-11.0, 48.0, -5.0, 52.0)
-DEPTH = 11
+LEVEL = 11
 
 window = read_window(chelsa.url(5), BBOX)
-oversample = needed_oversample(DEPTH, window.res_deg, lat=50.0)
+oversample = needed_oversample(LEVEL, window.res_deg, lat=50.0)
 
 t0 = time.perf_counter()
-store = bin_to_cells(window.values, window.lon, window.lat, DEPTH,
+store = bin_to_cells(window.values, window.lon, window.lat, LEVEL,
                      window.res_deg, oversample=oversample)
 build_s = time.perf_counter() - t0
-print(f"{store.cell_ids.size:,} cells at depth {DEPTH}, built in {build_s:.2f}s")
+print(f"{store.cell_ids.size:,} cells at level {LEVEL}, built in {build_s:.2f}s")
 print("everything below reuses this one store")
 
 # %% [markdown]
@@ -82,7 +82,7 @@ print(f"{'grid':>26} {'squares':>9} {'operator':>10} {'apply':>9} {'filled':>8} 
 served = {}
 for label, grid in grids.items():
     t0 = time.perf_counter()
-    operator = build_operator(grid, DEPTH)
+    operator = build_operator(grid, LEVEL)
     t_op = time.perf_counter() - t0
 
     t0 = time.perf_counter()
@@ -111,7 +111,7 @@ for label, grid in grids.items():
 # Because the naming is a pure function of position, no operator is needed:
 
 # %%
-rectangles = ices.cells_to_rectangles(store.cell_ids, DEPTH)
+rectangles = ices.cells_to_rectangles(store.cell_ids, LEVEL)
 per_rect = collections.Counter(r for r in rectangles if r)
 print(f"the store touches {len(per_rect)} ICES rectangles")
 print(f"for example: {', '.join(sorted(per_rect)[:8])}")
@@ -138,8 +138,8 @@ vmin, vmax = float(np.nanmin(store.mean)), float(np.nanmax(store.mean))
 fig, axes = plt.subplots(1, 3, figsize=(15, 5.5), subplot_kw={"projection": PLATE})
 
 # (a) the store itself
-basemap(ax=axes[0], extent=EXTENT, title=f"HEALPix depth {DEPTH}\n{store.cell_ids.size:,} cells")
-draw_cells(axes[0], store.cell_ids, DEPTH, values=store.mean,
+basemap(ax=axes[0], extent=EXTENT, title=f"HEALPix level {LEVEL}\n{store.cell_ids.size:,} cells")
+draw_cells(axes[0], store.cell_ids, LEVEL, values=store.mean,
            cmap="RdYlBu_r", vmin=vmin, vmax=vmax)
 
 # (b) EEA 10 km squares, drawn as their real corners in lon/lat

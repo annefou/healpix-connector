@@ -54,7 +54,7 @@ def test_sampler_declares_the_source_cell_as_support():
 
     sampler = climatedt.MonthlySampler([10786, 10792], ["t2m"])
     assert sampler._resampler is None  # built on the first month, not before
-    assert round(cell_size_m(climatedt.DEPTH) / 1000) == 51
+    assert round(cell_size_m(climatedt.LEVEL) / 1000) == 51
 
 
 def test_a_month_becomes_a_one_step_dggs_source():
@@ -67,17 +67,17 @@ def test_a_month_becomes_a_one_step_dggs_source():
                                values={"t2m": np.array([280.0, 281.0, 282.0])}, method="psf",
                                support_m=0.0, filled_cells=np.array([9]))
     ds = m.to_dataset()
-    assert ds["t2m"].attrs["units"] == "K" and ds.attrs["dggs"]["refinement_level"] == climatedt.DEPTH
+    assert ds["t2m"].attrs["units"] == "K" and ds.attrs["dggs"]["refinement_level"] == climatedt.LEVEL
     src = S.from_dataset(ds)
     assert src.variable == "t2m" and src.period == ("2030-02-01", "2030-02-28")
     step, _ = S.time_step("2030-02-14", src)
-    got = S.sample_cells(src, np.array([3, 5, 9], dtype=np.uint64), climatedt.DEPTH, steps=step)
+    got = S.sample_cells(src, np.array([3, 5, 9], dtype=np.uint64), climatedt.LEVEL, steps=step)
     assert got["value"].tolist() == [281.0, 280.0, 282.0]
     assert ds["filled_by_fallback"].sel(cells=ds.cell_ids == 9).item() == 1
 
 
 def _sphere_grid_and_wgs84_cells():
-    """Climate DT's native grid near Iberia (depth 7 on a sphere), and WGS84 cells inside it."""
+    """Climate DT's native grid near Iberia (level 7 on a sphere), and WGS84 cells inside it."""
     from types import SimpleNamespace
 
     from healpix_geo import nested
@@ -85,12 +85,12 @@ def _sphere_grid_and_wgs84_cells():
     from healpix_connector.conventions import ELLIPSOID
 
     lon, lat = np.meshgrid(np.arange(-14.0, 8.0, 0.25), np.arange(32.0, 48.0, 0.25))
-    native = np.unique(nested.lonlat_to_healpix(lon.ravel(), lat.ravel(), climatedt.DEPTH,
+    native = np.unique(nested.lonlat_to_healpix(lon.ravel(), lat.ravel(), climatedt.LEVEL,
                                                 ellipsoid="sphere"))
-    nlon, nlat = nested.healpix_to_lonlat(native, climatedt.DEPTH, ellipsoid="sphere")
+    nlon, nlat = nested.healpix_to_lonlat(native, climatedt.LEVEL, ellipsoid="sphere")
     nlon = (np.asarray(nlon) + 180.0) % 360.0 - 180.0  # healpix-geo returns 0..360
     lon, lat = np.meshgrid(np.arange(-9.0, 3.0, 0.25), np.arange(36.0, 44.0, 0.25))
-    cells = np.unique(nested.lonlat_to_healpix(lon.ravel(), lat.ravel(), climatedt.DEPTH,
+    cells = np.unique(nested.lonlat_to_healpix(lon.ravel(), lat.ravel(), climatedt.LEVEL,
                                                ellipsoid=ELLIPSOID)).astype(np.int64)
     grid = SimpleNamespace(longitude=SimpleNamespace(values=np.asarray(nlon)),
                            latitude=SimpleNamespace(values=np.asarray(nlat)))
@@ -117,7 +117,7 @@ def test_psf_on_precipitation_is_a_bounded_fit():
     # the bound reshapes the field near the edges only; 3 degrees away it agrees
     from healpix_geo import nested
 
-    clon, _ = nested.healpix_to_lonlat(cells.astype(np.uint64), climatedt.DEPTH,
+    clon, _ = nested.healpix_to_lonlat(cells.astype(np.uint64), climatedt.LEVEL,
                                        ellipsoid="WGS84")
     clon = (np.asarray(clon) + 180.0) % 360.0 - 180.0
     far = (np.abs(clon + 4.0) > 3.0) & (np.abs(clon + 1.0) > 3.0)

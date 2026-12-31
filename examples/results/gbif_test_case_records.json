@@ -1,6 +1,6 @@
 {
   "part1_search": {
-    "region": "HEALPix depth-8 cell 218409 (Madrid)",
+    "region": "HEALPix level-8 cell 218409 (Madrid)",
     "taxon": {
       "query": "Ciconia ciconia",
       "checklist_key": "7ddf754f-d193-4cc9-b351-99906754a03b",
@@ -27,7 +27,7 @@
     },
     "records_in_region": 65,
     "with_uncertainty": 58,
-    "footprint_cells_depth8": {
+    "footprint_cells_level8": {
       "median": 1.0,
       "max": 13
     },
@@ -44,13 +44,13 @@
     },
     "rows_read": 1081615,
     "records_in_iberia": 1004035,
-    "cells_occupied_depth8": 1440,
+    "cells_occupied_level8": 1440,
     "species": 472,
     "uncertainty": {
       "share_stated": 0.381,
       "median_m_when_stated": 9.5,
       "p90_m_when_stated": 26.5,
-      "share_stated_wider_than_half_a_depth8_cell": 0.0129,
+      "share_stated_wider_than_half_a_level8_cell": 0.0129,
       "sample_share_footprint_spans_more_than_one_cell": 0.0288,
       "sample_size": 5000
     },
