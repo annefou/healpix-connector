@@ -22,15 +22,23 @@ project:
     - tests/**
   toc:
     - file: README.md
-    - title: Tutorials
+    - title: What it is for
       children:
-        - file: notebooks/01_getting_started.ipynb
-        - file: notebooks/02_equal_area.ipynb
-        - file: notebooks/03_changing_scale.ipynb
-        - file: notebooks/04_reporting_grids.ipynb
+        - file: notebooks/00_store_once.ipynb
+        - file: notebooks/08_records_to_ebvs.ipynb
+    - title: Use a species cube
+      children:
         - file: notebooks/05_species_cubes.ipynb
         - file: notebooks/06_sea_depth.ipynb
         - file: notebooks/07_species_richness.ipynb
+    - title: Learn the library
+      children:
+        - file: notebooks/01_getting_started.ipynb
+        - file: notebooks/03_changing_scale.ipynb
+        - file: notebooks/04_reporting_grids.ipynb
+    - title: Background
+      children:
+        - file: notebooks/02_equal_area.ipynb
     - title: API reference
       children:
         - file: docs/api/api.md

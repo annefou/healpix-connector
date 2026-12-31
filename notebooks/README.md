@@ -5,6 +5,7 @@ needs nothing but a network connection: no account, no API key, no credentials.
 
 | | | teaches |
 |---|---|---|
+| 00 | `00_store_once.py` | **start here**: store once, then report, compute, combine and feed EBVs, digital twins and AI |
 | 01 | `01_getting_started.py` | depth and equal area, regions, connectors, provenance |
 | 02 | `02_equal_area.py` | equal area on real data: what it changes, and what it does not |
 | 03 | `03_changing_scale.py` | exact roll-up by the parent relation, and the two ways to get it wrong |
@@ -12,13 +13,15 @@ needs nothing but a network connection: no account, no API key, no credentials.
 | 05 | `05_species_cubes.py` | use a species cube that is already online: maps, EEA grid, what a count is worth |
 | 06 | `06_sea_depth.py` | combine a species cube with another HEALPix dataset, the depth of the sea |
 | 07 | `07_species_richness.py` | where are the most species, and is it only because more people looked? |
+| 08 | `08_records_to_ebvs.py` | two Essential Biodiversity Variables from one store, on the same cells and years |
 
 ```bash
-pixi run -e notebooks jupyter lab notebooks/01_getting_started.ipynb
+pixi run -e notebooks jupyter lab notebooks/00_store_once.ipynb
 ```
 
-Read 01 to 04 in order: 02 and 03 establish the two properties 04 relies on. 05 stands
-alone, and is the one to send to somebody who only wants to use the data.
+Start with 00, which shows what the library is for, and 08 if you work with EBVs. 01, 03 and 04
+teach the library itself. 02 is background, for readers who want to see what equal area is
+worth. 05 stands alone, and is the one to send to somebody who only wants to use the data.
 
 ## Figures
 

@@ -13,7 +13,7 @@
 # %% [markdown]
 # # Putting occurrence records on the grid
 #
-# This is the first of the library tutorials. It teaches the four things every
+# [Tutorial 00](00_store_once.ipynb) shows what the library is for. This one teaches the four things every
 # other notebook assumes: what a **depth** is, how to ask for a **region**, what
 # a **connector** gives back, and what you have to **cite**.
 #
@@ -72,8 +72,9 @@ for lat in (0, 30, 45, 60, 75):
 
 # %% [markdown]
 # Nearly a factor of four between the equator and 75 degrees. Counting records
-# per box and calling it a density is wrong by that factor. This is the single
-# reason most of this library exists.
+# per box and calling it a density is wrong by that factor.
+# Equal area is the starting point, not the goal: [tutorial 00](00_store_once.ipynb) shows
+# what one common grid makes possible.
 
 # %% [markdown]
 # Here is what that looks like on the ground. These are real cell boundaries,

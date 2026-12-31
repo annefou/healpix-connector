@@ -6,12 +6,27 @@ Every value it returns states its **support** (HEALPix depth), its **valid time*
 
 ## Why it exists
 
+**Store once, then report, compute and combine on any grid.** A report to the European Union wants
+the EEA grid, fisheries advice wants ICES rectangles, and a climate model has a grid of its own.
+Instead of one copy of the data for each, healpix-connector keeps one, on HEALPix cells:
+
+| From one store | How |
+|---|---|
+| **Report** | count again on the EEA grid, UTM, ICES rectangles or inside a protected site |
+| **Compute** | go from local to global scale by adding cells, exactly for counts |
+| **Combine** | join species, climate, sea depth and fishing by cell number, once each is on the grid |
+| **Feed** | Essential Biodiversity Variables, digital twins and AI, which all need many sources organised in one way |
+
+It solves how data is **organised and stored**. It does not add the metadata, quality checks or expert
+judgement that those last uses also need. See it work in
+[`00_store_once`](notebooks/00_store_once.ipynb).
+
 Biodiversity studies combine species records with environmental data, and the two rarely share a
 grid. Joining them by hand hides choices that change the result: a record known to within 5 km is
 read against a 1 km pixel, a 2020 observation is matched to a 1981-2010 climate, or cells that
 shrink towards the poles are counted as if they were equal.
 
-healpix-connector puts both on one equal-area grid and keeps those choices visible in the result.
+The package puts both on one equal-area grid and keeps those choices visible in the result.
 It is for ecologists and biodiversity data scientists who work in Python, and for people who
 report areas or indicators on official grids such as the EEA reference grid or ICES rectangles.
 
@@ -161,15 +176,19 @@ Rendered at **<https://annefou.github.io/healpix-connector/>**, with an
 
 `notebooks/` teaches the library, one short notebook at a time, each needing nothing but a
 network connection. Start with
-[`01_getting_started`](notebooks/01_getting_started.ipynb): depth and equal area, regions,
-connectors, and what a result obliges you to cite. To use a species cube that is already
+[`00_store_once`](notebooks/00_store_once.ipynb): one store, reported on four grids, computed at any
+scale, and combined with sea depth and fishing.
+[`08_records_to_ebvs`](notebooks/08_records_to_ebvs.ipynb) then computes two Essential Biodiversity
+Variables from it. To read records yourself, go to
+[`01_getting_started`](notebooks/01_getting_started.ipynb): depth, regions, connectors, and what a
+result obliges you to cite. To use a species cube that is already
 online, go straight to [`05_species_cubes`](notebooks/05_species_cubes.ipynb);
 [`06_sea_depth`](notebooks/06_sea_depth.ipynb) then combines it with the depth of the sea,
 and [`07_species_richness`](notebooks/07_species_richness.ipynb) maps the number of species, with and
 without the effect of how many people looked.
 
 ```bash
-pixi run -e notebooks jupyter lab notebooks/01_getting_started.ipynb
+pixi run -e notebooks jupyter lab notebooks/00_store_once.ipynb
 ```
 
 Questions answered *with* the library, rather than demonstrations *of* it, live in their own

@@ -3,6 +3,15 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor
 version may change the public API.
 
+## Unreleased
+
+### Added
+- Tutorial 00, *Store once, use everywhere*: one store reported on four grids, computed at any scale, and combined with sea depth and fishing.
+- Tutorial 08, *From records to Essential Biodiversity Variables*: species distributions and taxonomic diversity from one store.
+
+### Changed
+- The README and the website start with what one common store makes possible. Equal area is now background reading.
+
 ## 0.7.1 (2026-12-30)
 
 ### Added
