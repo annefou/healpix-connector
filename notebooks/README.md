@@ -15,12 +15,13 @@ needs nothing but a network connection: no account, no API key, no credentials.
 | 07 | `07_species_richness.py` | where are the most species, and is it only because more people looked? |
 | 08 | `08_records_to_ebvs.py` | two Essential Biodiversity Variables from one store, and a third from satellites stored the same way |
 | 09 | `09_any_grid.py` | European, global, polar and national grids from one store, and how long each takes |
+| 10 | `10_digital_twin.py` | species records beside the DestinE Climate DT, past and 2040s, and the step from a sphere to WGS84 |
 
 ```bash
 pixi run -e notebooks jupyter lab notebooks/00_store_once.ipynb
 ```
 
-Start with 00, which shows what the library is for, then 09 for grids, and 08 if you work with EBVs. 01, 03 and 04
+Start with 00, which shows what the library is for, then 09 for grids, 08 if you work with EBVs, and 10 for digital twins. 01, 03 and 04
 teach the library itself. 02 is background, for readers who want to see what equal area is
 worth. 05 stands alone, and is the one to send to somebody who only wants to use the data.
 
@@ -38,7 +39,14 @@ serious rendering; this is only here so a notebook can draw a map in three
 lines instead of twenty.
 
 It is a plain module rather than a notebook, which is why the `notebooks` task
-globs `notebooks/0*.py` and not `notebooks/*.py`.
+globs `notebooks/0*.py` and `notebooks/1*.py`, and not `notebooks/*.py`.
+
+## Data kept here
+
+`extracts/climate-dt-sea-temperature.zarr` (about 300 KB) is what tutorial 10 reads. It holds only averages
+over 10 or 25 years, made by `examples/climate_dt_sea_temperature.py`: the DestinE terms do not allow
+passing on the original data. *This data is created based on data of the European Commission but has
+been modified by LifeWatch ERIC.*
 
 ## How these are authored
 

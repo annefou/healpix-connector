@@ -27,6 +27,7 @@ project:
         - file: notebooks/00_store_once.ipynb
         - file: notebooks/09_any_grid.ipynb
         - file: notebooks/08_records_to_ebvs.ipynb
+        - file: notebooks/10_digital_twin.ipynb
     - title: Use a species cube
       children:
         - file: notebooks/05_species_cubes.ipynb

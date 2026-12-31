@@ -102,6 +102,10 @@ Design note: "GRID4EARTH HEALPix data service, with a biodiversity extension"
   scale 0.1 / offset 0, no unit and no nodata (checked 2026-11-04). `bio15` is a **coefficient of variation in percent**, not
   kg m-2 as documented (ratio 1.000). `bio12` matches the sum of the 12 monthly layers
   exactly. The specification lives on EnviDat, not chelsa-climate.org, whose spec URLs 404.
+- **DestinE terms** (upgraded access, v1.0, 18 October 2024; read 2026-12-31). Never commit, upload or
+  attach original Climate DT fields, reprojected or cut out ones included (art. 2.5). Results from which the
+  original cannot be recovered, such as averages over many years, may be shared (2.3), with the credit
+  sentence of art. 3.4 beside them. Climate DT gen 2 DOI: 10.21957/79c6af3105.
 - The polytope client calls `sys.exit` on a refused request: catch `SystemExit`.
 - Climate DT is **not** ours to re-implement: the request, endpoint, conventions and the
   sphere→WGS84 resampling come from healpix-convert (public, PyPI, byte-identical to the
