@@ -74,7 +74,7 @@ cell is well covered or holds two samples in a corner. Both come free from the g
 that has already been done; without them every caller recomputes the binning to get
 them.
 
-**Example.** CHELSA v2.1 (~1 km) onto depth 8 over Iberia, ~1,800 cells of ~650 pixels
+**Example.** CHELSA v2.1 (~1 km) onto level 8 over Iberia, ~1,800 cells of ~650 pixels
 each: the within-cell standard deviation of annual precipitation reaches 413 kg m-2 —
 the same size as the differences such studies are arguing about, so a mean reported
 without it looks more precise than it is.
@@ -95,7 +95,7 @@ rather than empty.
 "an authalic-ellipsoid variant would only change the lat -> z mapping".
 
 **Why.** The other resamplers default to WGS84, so the same cell id means a different
-patch of ground depending on which resampler produced it — about 20 km at depth 7,
+patch of ground depending on which resampler produced it — about 20 km at level 7,
 roughly 40 % of a cell. The ids line up, nothing warns, and the data is in the wrong
 place.
 
@@ -107,7 +107,7 @@ negative, and, if cheap, offer a constrained solve or a documented clip.
 **Today.** `resample()` solves a linear system with no non-negativity constraint, so it
 overshoots at sharp edges and silently returns values below zero.
 
-**Measured.** Precipitation rate, monthly mean, depth 7, 480 cells over Iberia passed as
+**Measured.** Precipitation rate, monthly mean, level 7, 480 cells over Iberia passed as
 `out_cell_ids`, `threshold=0.5`, `ellipsoid="WGS84"`:
 
 | call | cells below zero |
@@ -181,7 +181,7 @@ against the service on 2026-10-23.
 |---|---|
 | models | IFS-FESOM (LUMI), IFS-NEMO (MareNostrum 5) |
 | streams | `clte` (hourly) and **`clmn` (monthly means)** |
-| resolutions | `high` = nside 1024 (depth 10), `standard` = nside 128 (depth 7); native HEALPix NESTED on a sphere |
+| resolutions | `high` = nside 1024 (level 10), `standard` = nside 128 (level 7); native HEALPix NESTED on a sphere |
 | activities | `baseline` / `hist`, 1990-2014; `projections` / `SSP3-7.0`, 2015-2049 |
 | monthly fields | `avg_2t`, `avg_tprate`, `avg_2d`; **no monthly max/min temperature** |
 
@@ -191,14 +191,14 @@ against the service on 2026-10-23.
   `avg_snswrfcs` (paramId 235051), with no error. Request by numeric paramId, and check the
   `paramId` of every returned GRIB message against what was asked.
 - **MareNostrum 5 drops large transfers** (~500 MB). One parameter and half a year per request
-  goes through; a year of two fields at depth 10 is four requests of ~145 MB.
+  goes through; a year of two fields at level 10 is four requests of ~145 MB.
 
 **Why.** Generation 1 has no monthly stream and covers 2020-2039 only, so decadal work means
 hundreds of hourly requests (#12). Generation 2's `clmn` covers 1990-2049 in a handful.
 
 **Related.** For the sphere -> WGS84 step on same-size grids, a conservative resampler
 (bilinear in conservative mode, normalised) is within 0.07 degC of an exact polygon overlap
-at depth 10, against 0.80 degC for taking the same cell id, and cannot go negative. Worth
+at level 10, against 0.80 degC for taking the same cell id, and cannot go negative. Worth
 offering as a resampler choice for this step beside `nearest` and PSF.
 For PSF on precipitation, the bounded fit from healpix-resample #72 (`clip=(0.0, None)`) is
 what #35 asks to use.

@@ -7,7 +7,7 @@
       -5.0,
       52.0
     ],
-    "depth": 11,
+    "level": 11,
     "cell_size_m": 3183,
     "cell_area_km2": 10.1341
   },
@@ -37,14 +37,14 @@
     "dataset": "CHELSA v2.1 bio5",
     "units": "degC",
     "long_name": "Mean daily maximum air temperature of the warmest month (BIO5)",
-    "built_at_depth": 13,
-    "rolled_up_to_depth": 11,
+    "built_at_level": 13,
+    "rolled_up_to_level": 11,
     "provenance": {
-      "dataset": "CHELSA v2.1 bio5 on HEALPix depth 11",
+      "dataset": "CHELSA v2.1 bio5 on HEALPix level 11",
       "dataset_doi": "10.16904/envidat.228",
       "license": "CC0-1.0",
-      "source_depth": 11,
-      "sampled_at_depth": 11,
+      "source_level": 11,
+      "sampled_at_level": 11,
       "valid_time": "climatology",
       "period": [
         "1981-01-01",

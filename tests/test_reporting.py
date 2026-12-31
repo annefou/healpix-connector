@@ -53,7 +53,7 @@ def test_points_outside_the_grid_are_minus_one():
 def test_a_constant_field_is_reproduced_exactly():
     """No latitude weighting is needed: both grids are equal-area."""
     g = ReportingGrid.eea(100_000.0, IBERIA)
-    op = build_operator(g, depth=8, samples_per_axis=4)
+    op = build_operator(g, level=8, samples_per_axis=4)
     cells = np.unique(op.sample_cells)
     mean, coverage = op.apply(np.full(cells.size, 7.5), cells)
     assert np.allclose(mean, 7.5)
@@ -63,7 +63,7 @@ def test_a_constant_field_is_reproduced_exactly():
 def test_a_missing_cell_lowers_coverage_and_never_borrows():
     """A square answered by no stored cell reads NaN, not its neighbour's value."""
     g = ReportingGrid.eea(100_000.0, IBERIA)
-    op = build_operator(g, depth=8, samples_per_axis=4)
+    op = build_operator(g, level=8, samples_per_axis=4)
     cells = np.unique(op.sample_cells)
 
     # Keep only the cells that one square is made of, and drop that square's
@@ -81,7 +81,7 @@ def test_a_missing_cell_lowers_coverage_and_never_borrows():
 
 def test_a_nan_value_is_not_counted_as_coverage():
     g = ReportingGrid.eea(100_000.0, IBERIA)
-    op = build_operator(g, depth=8, samples_per_axis=4)
+    op = build_operator(g, level=8, samples_per_axis=4)
     cells = np.unique(op.sample_cells)
     values = np.ones(cells.size)
     values[0] = np.nan
@@ -93,8 +93,8 @@ def test_a_nan_value_is_not_counted_as_coverage():
 def test_refining_the_lattice_converges():
     """The sample lattice approximates exact overlap; error falls as it is refined."""
     g = ReportingGrid.eea(10_000.0, (-3.0, 40.0, -2.0, 41.0))
-    depth = 11  # cells ~3.2 km: squares are genuinely cut by cell boundaries
-    fine = build_operator(g, depth, samples_per_axis=24)
+    level = 11  # cells ~3.2 km: squares are genuinely cut by cell boundaries
+    fine = build_operator(g, level, samples_per_axis=24)
     cells = np.unique(fine.sample_cells)
     rng = np.random.default_rng(0)
     field = rng.normal(size=cells.size)  # uncorrelated: the hardest case
@@ -102,14 +102,14 @@ def test_refining_the_lattice_converges():
 
     errors = []
     for k in (2, 4, 8):
-        mean, _ = build_operator(g, depth, samples_per_axis=k).apply(field, cells)
+        mean, _ = build_operator(g, level, samples_per_axis=k).apply(field, cells)
         errors.append(float(np.sqrt(np.nanmean((mean - reference) ** 2))))
     assert errors[0] > errors[1] > errors[2], errors
 
 
 def test_apply_rejects_a_stack_of_fields():
     g = ReportingGrid.eea(100_000.0, IBERIA)
-    op = build_operator(g, depth=8, samples_per_axis=2)
+    op = build_operator(g, level=8, samples_per_axis=2)
     cells = np.unique(op.sample_cells)
     with pytest.raises(ValueError, match="one value per cell"):
         op.apply(np.ones((3, cells.size)), cells)
@@ -162,8 +162,8 @@ def test_the_same_store_serves_two_different_projected_grids():
     utm = ReportingGrid.from_bounds(utm_crs_for(-3.5, 40.5), 10_000.0, bbox)
     assert eea.crs != utm.crs
 
-    op_eea = build_operator(eea, depth=10, samples_per_axis=6)
-    op_utm = build_operator(utm, depth=10, samples_per_axis=6)
+    op_eea = build_operator(eea, level=10, samples_per_axis=6)
+    op_utm = build_operator(utm, level=10, samples_per_axis=6)
     cells = np.union1d(op_eea.sample_cells, op_utm.sample_cells)
     constant = np.full(cells.size, 12.25)
 

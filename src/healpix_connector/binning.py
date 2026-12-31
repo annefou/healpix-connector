@@ -43,6 +43,7 @@ from healpix_connector.conventions import (
     ELLIPSOID,
     cell_area_m2,
     cell_size_m,
+    _was_depth,
 )
 
 # A cell must be at least this many source pixels wide for centre-binning.
@@ -54,11 +55,12 @@ MIN_CELL_TO_PIXEL_RATIO = 10.0
 _R = AUTHALIC_RADIUS_M
 
 
+@_was_depth
 @dataclass(frozen=True)
 class CellStats:
     """Per-cell statistics, all arrays aligned on ``cell_ids`` (sorted)."""
 
-    depth: int
+    level: int
     cell_ids: np.ndarray  # uint64
     mean: np.ndarray
     std: np.ndarray  # area-weighted population standard deviation
@@ -74,34 +76,36 @@ def pixel_size_m(res_deg: float, lat: float = 0.0) -> float:
     return np.radians(res_deg) * _R * np.cos(np.radians(lat)) ** 0.5
 
 
-def check_binning_valid(depth: int, res_deg: float, lat: float = 0.0, oversample: int = 1) -> None:
-    """Raise if ``depth`` cells are too small for the source's sample spacing.
+@_was_depth
+def check_binning_valid(level: int, res_deg: float, lat: float = 0.0, oversample: int = 1) -> None:
+    """Raise if ``level`` cells are too small for the source's sample spacing.
 
     ``oversample`` divides the spacing: an s-fold lattice inside each pixel puts
     s**2 samples in it, so cells s times smaller are resolved just as well.
     """
     if oversample < 1:
         raise ValueError(f"oversample must be >= 1, got {oversample}")
-    ratio = cell_size_m(depth) / pixel_size_m(res_deg / oversample, lat)
+    ratio = cell_size_m(level) / pixel_size_m(res_deg / oversample, lat)
     if ratio < MIN_CELL_TO_PIXEL_RATIO:
         needed = math.ceil(MIN_CELL_TO_PIXEL_RATIO / (ratio / oversample))
         raise ValueError(
-            f"depth {depth} cells are only {ratio:.1f} source samples wide "
+            f"level {level} cells are only {ratio:.1f} source samples wide "
             f"(< {MIN_CELL_TO_PIXEL_RATIO:.0f}); centre-binning would be inaccurate. "
             f"Pass oversample={needed} to sample each pixel on a lattice, or use an "
             "exact overlap-conservative remap."
         )
 
 
-def needed_oversample(depth: int, res_deg: float, lat: float = 0.0) -> int:
+@_was_depth
+def needed_oversample(level: int, res_deg: float, lat: float = 0.0) -> int:
     """The smallest ``oversample`` that :func:`check_binning_valid` will accept.
 
-    Ask for it rather than guessing: the guard refuses a depth whose cells are
+    Ask for it rather than guessing: the guard refuses a level whose cells are
     under ten source samples wide, and a caller that hard-codes a factor will
     either waste work or trip the guard when the resolution or the latitude
     changes.
     """
-    ratio = cell_size_m(depth) / pixel_size_m(res_deg, lat)
+    ratio = cell_size_m(level) / pixel_size_m(res_deg, lat)
     return max(1, math.ceil(MIN_CELL_TO_PIXEL_RATIO / ratio))
 
 
@@ -133,15 +137,16 @@ def _samples(values, lon, lat, res_deg, oversample, keep):
     return v, lo, la, area
 
 
+@_was_depth
 def bin_to_cells(
     values: np.ndarray,
     lon: np.ndarray,
     lat: np.ndarray,
-    depth: int,
+    level: int,
     res_deg: float,
     oversample: int = 1,
 ) -> CellStats:
-    """Bin a regular lon/lat grid into HEALPix cells at ``depth``.
+    """Bin a regular lon/lat grid into HEALPix cells at ``level``.
 
     ``values`` has shape (len(lat), len(lon)); ``lon``/``lat`` are pixel-centre
     coordinates in degrees; ``res_deg`` is the pixel size. NaN pixels are
@@ -161,11 +166,11 @@ def bin_to_cells(
     values = np.asarray(values, dtype=np.float64)
     if values.shape != (lat.size, lon.size):
         raise ValueError(f"values shape {values.shape} != (lat, lon) {(lat.size, lon.size)}")
-    check_binning_valid(depth, res_deg, float(np.mean(lat)), oversample)
+    check_binning_valid(level, res_deg, float(np.mean(lat)), oversample)
 
     v, lo, la, area = _samples(values, lon, lat, res_deg, oversample, np.isfinite(values))
 
-    cells = nested.lonlat_to_healpix(lo, la, np.uint8(depth), ellipsoid=ELLIPSOID)
+    cells = nested.lonlat_to_healpix(lo, la, np.uint8(level), ellipsoid=ELLIPSOID)
     ids, inv = np.unique(cells, return_inverse=True)
 
     wsum = np.bincount(inv, weights=area)
@@ -176,10 +181,10 @@ def bin_to_cells(
     vmax = np.full(ids.size, -np.inf)
     np.minimum.at(vmin, inv, v)
     np.maximum.at(vmax, inv, v)
-    cell_area = cell_area_m2(depth)
+    cell_area = cell_area_m2(level)
 
     return CellStats(
-        depth=depth,
+        level=level,
         cell_ids=ids.astype(np.uint64),
         mean=mean,
         std=np.sqrt(np.maximum(var, 0.0)),
@@ -191,36 +196,37 @@ def bin_to_cells(
     )
 
 
-def coarsen(stats: CellStats, depth: int) -> CellStats:
-    """Aggregate ``stats`` to a coarser ``depth`` by NESTED parentage.
+@_was_depth
+def coarsen(stats: CellStats, level: int) -> CellStats:
+    """Aggregate ``stats`` to a coarser ``level`` by NESTED parentage.
 
-    ``parent = cell >> 2 * (stats.depth - depth)``, which needs no coordinates, no
+    ``parent = cell >> 2 * (stats.level - level)``, which needs no coordinates, no
     reprojection and no spatial join: the cell id *is* the position, and the
     parentage is a bit shift.
 
     The result is exact, not an approximation. Each cell's weight is the source
     area that fell in it, recovered as ``coverage * cell_area`` - constant per
-    depth - and a weighted mean is associative, so regrouping the same samples
-    under their parents gives the same answer as binning them to ``depth``
+    level - and a weighted mean is associative, so regrouping the same samples
+    under their parents gives the same answer as binning them to ``level``
     directly, to floating point. The variance is pooled the same way, which is
     why ``std`` survives the aggregation rather than having to be recomputed:
 
         var_p = sum_i w_i (var_i + (mean_i - mean_p)^2) / sum_i w_i
 
-    This holds because HEALPix cells of one depth partition their parent exactly
+    This holds because HEALPix cells of one level partition their parent exactly
     and all have equal area. It does not hold for a lon/lat grid without carrying
     a cos(lat) weight, and there is no parentage at all across UTM zones.
     """
-    if depth > stats.depth:
-        raise ValueError(f"coarsen only goes to a coarser depth: {depth} > {stats.depth}")
-    if depth == stats.depth:
+    if level > stats.level:
+        raise ValueError(f"coarsen only goes to a coarser level: {level} > {stats.level}")
+    if level == stats.level:
         return stats
-    shift = np.uint64(2 * (stats.depth - depth))
+    shift = np.uint64(2 * (stats.level - level))
     parents = stats.cell_ids >> shift
     ids, inv = np.unique(parents, return_inverse=True)
 
     # the weight is the source area in the cell; cell_area is a common factor per
-    # depth, so coverage alone is a correct relative weight
+    # level, so coverage alone is a correct relative weight
     w = np.asarray(stats.coverage, dtype=float)
     wsum = np.bincount(inv, weights=w, minlength=ids.size)
     mean = np.bincount(inv, weights=w * stats.mean, minlength=ids.size) / wsum
@@ -233,7 +239,7 @@ def coarsen(stats: CellStats, depth: int) -> CellStats:
     np.maximum.at(maximum, inv, stats.maximum)
 
     return CellStats(
-        depth=int(depth),
+        level=int(level),
         cell_ids=ids.astype(np.uint64),
         mean=mean,
         std=np.sqrt(var),
@@ -241,11 +247,12 @@ def coarsen(stats: CellStats, depth: int) -> CellStats:
         maximum=maximum,
         pixel_count=np.bincount(inv, weights=stats.pixel_count, minlength=ids.size),
         # the children's area summed, over the larger parent cell
-        coverage=wsum / 4.0 ** (stats.depth - depth),
+        coverage=wsum / 4.0 ** (stats.level - level),
         oversample=stats.oversample,
     )
 
 
+@_was_depth
 @dataclass(frozen=True)
 class CategoryStats:
     """Per-cell composition of a categorical field, as area fractions.
@@ -265,7 +272,7 @@ class CategoryStats:
     cell; multiply by ``coverage`` for a share of the whole cell.
     """
 
-    depth: int
+    level: int
     cell_ids: np.ndarray  # uint64, sorted
     classes: np.ndarray  # the distinct class codes, sorted
     cell_index: np.ndarray  # int64, into cell_ids
@@ -306,11 +313,12 @@ class CategoryStats:
         return out
 
 
+@_was_depth
 def bin_categories_to_cells(
     codes: np.ndarray,
     lon: np.ndarray,
     lat: np.ndarray,
-    depth: int,
+    level: int,
     res_deg: float,
     *,
     oversample: int = 1,
@@ -338,7 +346,7 @@ def bin_categories_to_cells(
     codes = np.asarray(codes)
     if codes.shape != (lat.size, lon.size):
         raise ValueError(f"codes shape {codes.shape} != (lat, lon) {(lat.size, lon.size)}")
-    check_binning_valid(depth, res_deg, float(np.mean(lat)), oversample)
+    check_binning_valid(level, res_deg, float(np.mean(lat)), oversample)
 
     keep = np.ones(codes.shape, dtype=bool)
     if codes.dtype.kind == "f":
@@ -350,7 +358,7 @@ def bin_categories_to_cells(
 
     v, lo, la, area = _samples(codes, lon, lat, res_deg, oversample, keep)
 
-    cells = nested.lonlat_to_healpix(lo, la, np.uint8(depth), ellipsoid=ELLIPSOID)
+    cells = nested.lonlat_to_healpix(lo, la, np.uint8(level), ellipsoid=ELLIPSOID)
     ids, cell_inv = np.unique(cells, return_inverse=True)
     classes, class_inv = np.unique(v, return_inverse=True)
 
@@ -362,10 +370,10 @@ def bin_categories_to_cells(
     class_of_pair = (pairs % classes.size).astype(np.int64)
 
     cell_area_sum = np.bincount(cell_inv, weights=area, minlength=ids.size)
-    cell_area = cell_area_m2(depth)
+    cell_area = cell_area_m2(level)
 
     return CategoryStats(
-        depth=int(depth),
+        level=int(level),
         cell_ids=ids.astype(np.uint64),
         classes=classes,
         cell_index=cell_of_pair,
@@ -376,25 +384,26 @@ def bin_categories_to_cells(
     )
 
 
-def coarsen_categories(stats: CategoryStats, depth: int) -> CategoryStats:
-    """Aggregate class fractions to a coarser ``depth``, exactly.
+@_was_depth
+def coarsen_categories(stats: CategoryStats, level: int) -> CategoryStats:
+    """Aggregate class fractions to a coarser ``level``, exactly.
 
     Same parentage and same weights as :func:`coarsen`: a parent's share of a
     class is its children's shares averaged by the source area each child
     carried. Because that is a weighted mean, it is associative, so this equals
-    binning the source to ``depth`` directly.
+    binning the source to ``level`` directly.
 
     Note what this does *not* do: it does not take a majority of the children's
     dominant classes. That would be a different, wrong answer - a class can be
     the largest in no child and still the largest in the parent. The dominant
     class of the result is recomputed from the rolled-up fractions.
     """
-    if depth > stats.depth:
-        raise ValueError(f"coarsen only goes to a coarser depth: {depth} > {stats.depth}")
-    if depth == stats.depth:
+    if level > stats.level:
+        raise ValueError(f"coarsen only goes to a coarser level: {level} > {stats.level}")
+    if level == stats.level:
         return stats
 
-    shift = np.uint64(2 * (stats.depth - depth))
+    shift = np.uint64(2 * (stats.level - level))
     ids, cell_inv = np.unique(stats.cell_ids >> shift, return_inverse=True)
 
     w = np.asarray(stats.coverage, dtype=float)
@@ -409,12 +418,12 @@ def coarsen_categories(stats: CategoryStats, depth: int) -> CategoryStats:
     cell_of_pair = (pairs // n_classes).astype(np.int64)
 
     return CategoryStats(
-        depth=int(depth),
+        level=int(level),
         cell_ids=ids.astype(np.uint64),
         classes=stats.classes,
         cell_index=cell_of_pair,
         class_index=(pairs % n_classes).astype(np.int64),
         fraction=num / den[cell_of_pair],
-        coverage=den / 4.0 ** (stats.depth - depth),
+        coverage=den / 4.0 ** (stats.level - level),
         oversample=stats.oversample,
     )

@@ -20,14 +20,14 @@ from healpix_connector.dggs_zarr import (
     dggs_attrs,
 )
 
-DEPTH = 7
+LEVEL = 7
 
 
 @pytest.fixture
 def written(tmp_path):
     """A one-variable dataset written to Zarr v3, as {node path: metadata}."""
     ds = cell_dataset(
-        np.array([9, 2, 5], dtype=np.uint64), DEPTH,
+        np.array([9, 2, 5], dtype=np.uint64), LEVEL,
         {"temp": (np.array([1.0, 2.0, 3.0]), {"units": "degC"})},
         {"title": "conformance probe"},
     )
@@ -54,7 +54,7 @@ def test_the_dggs_block_carries_every_field_the_v1_schema_requires(written):
     for field in ("name", "refinement_level", "spatial_dimension"):
         assert field in dggs, field
     assert dggs["name"] == "healpix"
-    assert dggs["refinement_level"] == DEPTH
+    assert dggs["refinement_level"] == LEVEL
     assert dggs["spatial_dimension"] == "cells"
     assert dggs["coordinate"] == "cell_ids"
     assert dggs["compression"] == "none"
@@ -79,9 +79,9 @@ def test_the_root_group_declares_the_cf_version(written):
 
 def test_the_crs_variable_carries_the_cf_healpix_grid_mapping(written):
     crs = written["crs"]["attributes"]
-    assert crs == cf_grid_mapping_attrs(DEPTH)
+    assert crs == cf_grid_mapping_attrs(LEVEL)
     assert crs["grid_mapping_name"] == "healpix"
-    assert crs["refinement_level"] == DEPTH
+    assert crs["refinement_level"] == LEVEL
     assert crs["indexing_scheme"] == "nested"
     assert crs["reference_ellipsoid_name"] == "WGS84"
 
@@ -108,7 +108,7 @@ def test_a_data_variable_points_at_both_the_grid_mapping_and_the_cell_ids(writte
 
 
 def test_cells_are_stored_in_ascending_cell_id_order():
-    ds = cell_dataset(np.array([9, 2, 5], dtype=np.uint64), DEPTH,
+    ds = cell_dataset(np.array([9, 2, 5], dtype=np.uint64), LEVEL,
                       {"temp": (np.array([1.0, 2.0, 3.0]), {})}, {})
     assert ds.cell_ids.values.tolist() == [2, 5, 9]
     assert ds.temp.values.tolist() == [2.0, 3.0, 1.0]  # values follow their cells
@@ -116,13 +116,13 @@ def test_cells_are_stored_in_ascending_cell_id_order():
 
 def test_duplicate_cell_ids_are_refused():
     with pytest.raises(ValueError, match="unique"):
-        cell_dataset(np.array([2, 2], dtype=np.uint64), DEPTH,
+        cell_dataset(np.array([2, 2], dtype=np.uint64), LEVEL,
                      {"temp": (np.array([1.0, 2.0]), {})}, {})
 
 
 def test_dggs_attrs_and_the_written_group_agree():
     """dggs_attrs is used directly by sources that build their own Dataset."""
-    a = dggs_attrs(DEPTH)
+    a = dggs_attrs(LEVEL)
     assert a["Conventions"] == CF_CONVENTIONS
     assert a["dggs"]["ellipsoid"]["name"] == "WGS84"
 

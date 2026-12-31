@@ -4,7 +4,7 @@
   "repository": "OBIS",
   "taxonomy": "WoRMS",
   "taxonomy_key": null,
-  "depth": 29,
+  "level": 29,
   "ellipsoid": "WGS84",
   "indexing_scheme": "nested",
   "time": "year of eventDate, else the record's year",

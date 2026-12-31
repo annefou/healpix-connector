@@ -65,13 +65,13 @@ def test_one_exception_type_for_too_many_records(name):
 def test_cells_come_from_the_shared_implementation(name):
     c = CONNECTORS[name]
     assert c["module"].to_cells is _common.to_cells
-    row = c["module"].to_cells([c["normalise"](c["fixture"])], depth=8)[0]
+    row = c["module"].to_cells([c["normalise"](c["fixture"])], level=8)[0]
     assert row["cell"] in row["footprint_cells"]
 
 
 def test_records_from_different_repositories_mix():
     recs = [CONNECTORS[n]["normalise"](CONNECTORS[n]["fixture"]) for n in sorted(CONNECTORS)]
-    rows = _common.to_cells(recs, depth=6)
+    rows = _common.to_cells(recs, level=6)
     assert {r["source"] for r in rows} == set(CONNECTORS)
     assert len({(r["source"], r["record_id"]) for r in rows}) == len(rows)
 

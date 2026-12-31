@@ -9,9 +9,9 @@ Three paths to the same answer, for CHELSA v2.1 bio1 over a window in Iberia:
   reference   source pixels -> EEA 10 km squares, area-weighted, sub-pixel sampled.
               This is what a direct per-grid converter produces, and it is the
               yardstick: it never passes through a DGGS at all.
-  via DGGS    source pixels -> HEALPix depth d -> EEA 10 km squares, through the
+  via DGGS    source pixels -> HEALPix level d -> EEA 10 km squares, through the
               static operator in ``healpix_connector.reporting``.
-  reuse       the *same* depth-d store, served onto EEA 100 km as well, to show
+  reuse       the *same* level-d store, served onto EEA 100 km as well, to show
               that the second grid costs only another operator, not another store.
   point       healpix-resample's ``HealpixToUTM`` onto the same squares, for
               contrast (--compare-utm). It interpolates the field *at each
@@ -46,14 +46,14 @@ from healpix_connector.sources.geotiff import read_window
 
 BBOX = (-6.0, 38.0, -3.0, 41.0)  # central Iberia, 3 x 3 degrees
 EUROPE = (-25.0, 34.0, 45.0, 72.0)
-DEPTHS = (9, 10, 11, 12)
+LEVELS = (9, 10, 11, 12)
 REFERENCE_SUBPIXEL = 4  # sub-pixel lattice for the direct reference path
 OUT = Path(__file__).parent / "results"
 
 
-def needed_oversample(depth, res_deg, lat):
+def needed_oversample(level, res_deg, lat):
     """Smallest lattice factor that satisfies the binner's own accuracy guard."""
-    ratio = cell_size_m(depth) / pixel_size_m(res_deg, lat)
+    ratio = cell_size_m(level) / pixel_size_m(res_deg, lat)
     return max(1, math.ceil(MIN_CELL_TO_PIXEL_RATIO / ratio))
 
 
@@ -97,7 +97,7 @@ def compare(a, b):
     }
 
 
-def point_methods(grid, depth, win, reference):
+def point_methods(grid, level, win, reference):
     """healpix-resample's HealpixToUTM on the same squares, for contrast.
 
     ``HealpixToUTM`` interpolates a HEALPix field at given points, so on a
@@ -107,8 +107,8 @@ def point_methods(grid, depth, win, reference):
     """
     from healpix_resample import HealpixToUTM, UTMGrid
 
-    s = needed_oversample(depth, win.res_deg, (BBOX[1] + BBOX[3]) / 2)
-    stats = bin_to_cells(win.values, win.lon, win.lat, depth, win.res_deg, oversample=s)
+    s = needed_oversample(level, win.res_deg, (BBOX[1] + BBOX[3]) / 2)
+    stats = bin_to_cells(win.values, win.lon, win.lat, level, win.res_deg, oversample=s)
     r = grid.resolution_m
     x = grid.east_min + (np.arange(grid.n_east) + 0.5) * r
     y = grid.north_min + (np.arange(grid.n_north) + 0.5) * r
@@ -117,13 +117,13 @@ def point_methods(grid, depth, win, reference):
     out = {}
     for method in ("nearest", "bilinear"):
         t0 = time.perf_counter()
-        op = HealpixToUTM(ug, level=depth, method=method, ellipsoid="WGS84")
+        op = HealpixToUTM(ug, level=level, method=method, ellipsoid="WGS84")
         build_s = time.perf_counter() - t0
         t0 = time.perf_counter()
         raster = np.asarray(op.resample(stats.mean, cell_ids=stats.cell_ids), dtype=float)
         apply_s = time.perf_counter() - t0
         got = raster.reshape(ug.shape)[::-1, :].ravel()  # back to our row order
-        out[method] = {"depth": depth, "cells_read": int(np.asarray(op.cell_ids).size),
+        out[method] = {"level": level, "cells_read": int(np.asarray(op.cell_ids).size),
                        "operator_build_s": round(build_s, 2), "apply_s": round(apply_s, 4),
                        "vs_reference": compare(reference, got)}
         c = out[method]["vs_reference"]
@@ -171,19 +171,19 @@ def main():
                            "squares": grid10.n_squares, "squares_answered": answered,
                            "reference_subpixel": REFERENCE_SUBPIXEL,
                            "reference_build_s": round(direct_s, 2)},
-        "depths": {},
+        "levels": {},
     }
 
-    for depth in DEPTHS:
-        s = needed_oversample(depth, win.res_deg, mid_lat)
-        cells_per_square = (10_000.0 ** 2) / (cell_size_m(depth) ** 2)
+    for level in LEVELS:
+        s = needed_oversample(level, win.res_deg, mid_lat)
+        cells_per_square = (10_000.0 ** 2) / (cell_size_m(level) ** 2)
 
         t0 = time.perf_counter()
-        stats = bin_to_cells(win.values, win.lon, win.lat, depth, win.res_deg, oversample=s)
+        stats = bin_to_cells(win.values, win.lon, win.lat, level, win.res_deg, oversample=s)
         store_s = time.perf_counter() - t0
 
         t0 = time.perf_counter()
-        op = build_operator(grid10, depth, samples_per_axis=10)
+        op = build_operator(grid10, level, samples_per_axis=10)
         op_s = time.perf_counter() - t0
 
         t0 = time.perf_counter()
@@ -192,12 +192,12 @@ def main():
 
         # The same store, a second grid: only another operator, no new store.
         t0 = time.perf_counter()
-        op100 = build_operator(grid100, depth, samples_per_axis=10)
+        op100 = build_operator(grid100, level, samples_per_axis=10)
         got100, _ = op100.apply(stats.mean, stats.cell_ids)
         reuse_s = time.perf_counter() - t0
 
         entry = {
-            "cell_size_m": round(cell_size_m(depth)),
+            "cell_size_m": round(cell_size_m(level)),
             "oversample_used": s,
             "cells_in_store": int(stats.cell_ids.size),
             "cells_per_10km_square": round(cells_per_square, 1),
@@ -210,9 +210,9 @@ def main():
             "vs_reference": compare(reference, got),
             "mean_coverage": round(float(coverage[np.isfinite(got)].mean()), 3),
         }
-        report["depths"][f"depth{depth}"] = entry
+        report["levels"][f"level{level}"] = entry
         c = entry["vs_reference"]
-        print(f"depth {depth:2d} ({entry['cell_size_m']:5d} m, oversample {s:2d}): "
+        print(f"level {level:2d} ({entry['cell_size_m']:5d} m, oversample {s:2d}): "
               f"{entry['cells_in_store']:7d} cells | "
               f"store {store_s:5.1f} s, operator {op_s:4.1f} s, apply {apply_s*1000:6.1f} ms | "
               f"mean |diff| {c.get('mean_abs_diff_degC', float('nan')):.3f} degC, "
@@ -221,7 +221,7 @@ def main():
 
     if args.compare_utm:
         print("\ncontrast: healpix-resample HealpixToUTM on the same squares and store")
-        report["point_methods"] = point_methods(grid10, DEPTHS[-1], win, reference)
+        report["point_methods"] = point_methods(grid10, LEVELS[-1], win, reference)
 
     if args.europe:
         print("\nfull-Europe EEA 10 km operator (one-off, cached thereafter)...")

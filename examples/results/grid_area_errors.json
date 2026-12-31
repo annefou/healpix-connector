@@ -48,28 +48,28 @@
           "area_cv_pct": 4.8944,
           "note": "cautionary case: never for area statistics"
         },
-        "healpix_depth9": {
+        "healpix_level9": {
           "cells": 7539,
           "min_km2": 162.1455,
           "max_km2": 162.1455,
           "mean_km2": 162.1455,
           "max_over_min": 1.0,
           "area_cv_pct": 0.0,
-          "note": "equal-area by construction; 12*4^depth cells partition the ellipsoid",
+          "note": "equal-area by construction; 12*4^level cells partition the ellipsoid",
           "four_vertex_polygon_check": {
             "mean_km2": 162.1455,
             "bias_vs_exact_pct": -0.0,
             "comment": "a 4-corner polygon understates a curved cell; the exact value stands"
           }
         },
-        "healpix_depth10": {
+        "healpix_level10": {
           "cells": 29677,
           "min_km2": 40.5364,
           "max_km2": 40.5364,
           "mean_km2": 40.5364,
           "max_over_min": 1.0,
           "area_cv_pct": 0.0,
-          "note": "equal-area by construction; 12*4^depth cells partition the ellipsoid",
+          "note": "equal-area by construction; 12*4^level cells partition the ellipsoid",
           "four_vertex_polygon_check": {
             "mean_km2": 40.5364,
             "bias_vs_exact_pct": -0.0,
@@ -149,28 +149,28 @@
           "area_cv_pct": 53.5912,
           "note": "cautionary case: never for area statistics"
         },
-        "healpix_depth9": {
+        "healpix_level9": {
           "cells": 619672,
           "min_km2": 162.1455,
           "max_km2": 162.1455,
           "mean_km2": 162.1455,
           "max_over_min": 1.0,
           "area_cv_pct": 0.0,
-          "note": "equal-area by construction; 12*4^depth cells partition the ellipsoid",
+          "note": "equal-area by construction; 12*4^level cells partition the ellipsoid",
           "four_vertex_polygon_check": {
             "mean_km2": 692.8242,
             "bias_vs_exact_pct": 327.286,
             "comment": "a 4-corner polygon understates a curved cell; the exact value stands"
           }
         },
-        "healpix_depth10": {
+        "healpix_level10": {
           "cells": 2474919,
           "min_km2": 40.5364,
           "max_km2": 40.5364,
           "mean_km2": 40.5364,
           "max_over_min": 1.0,
           "area_cv_pct": 0.0,
-          "note": "equal-area by construction; 12*4^depth cells partition the ellipsoid",
+          "note": "equal-area by construction; 12*4^level cells partition the ellipsoid",
           "four_vertex_polygon_check": {
             "mean_km2": 173.4563,
             "bias_vs_exact_pct": 327.903,

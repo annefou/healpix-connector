@@ -10,7 +10,7 @@ module adds only what a connector needs on top of it:
 * aggregation to monthly means;
 * the correction restricted to the cells the caller asked for.
 
-Climate DT is delivered on HEALPix depth 7 (nside 128) NESTED, but on a sphere,
+Climate DT is delivered on HEALPix level 7 (nside 128) NESTED, but on a sphere,
 while our cell ids are WGS84. healpix-convert leaves that difference uncorrected
 by default and declares ``nearest`` as its resampler for these fields, offering
 ``PSFResampler`` as an optional rigorous correction. Both are available here
@@ -23,9 +23,9 @@ for the variables in ``LOWER_BOUND``: the bound is imposed inside the solve, not
 clipping its result, and the number of cells held at it is reported per variable.
 ``bilinear_conservative`` (added 2026-10-23, ``healpix_connector.resampling``) is the
 recommended method: it preserves the field's integral, cannot ring, and against an
-exact polygon overlap it differs by 0.07 degC on average at depth 10. ``nearest``
+exact polygon overlap it differs by 0.07 degC on average at level 10. ``nearest``
 stays the default so that results made with v0.1.0 reproduce unchanged.
-For generation 2 monthly means at depth 10 (stream ``clmn``), see
+For generation 2 monthly means at level 10 (stream ``clmn``), see
 ``healpix_connector.sources.climatedt_monthly``.
 Resampling is linear, so correcting the monthly mean is the same as correcting
 every timestep and then averaging.
@@ -53,11 +53,11 @@ SOURCE = {
     "type": cfg.CDT_TYPE,
     "resolution": cfg.CDT_RESOLUTION,
     "access": f"Polytope {cfg.POLYTOPE_ADDRESS}, collection {cfg.POLYTOPE_COLLECTION}",
-    "grid": "HEALPix depth 7 (nside 128), NESTED, on a sphere",
+    "grid": "HEALPix level 7 (nside 128), NESTED, on a sphere",
     "converter": "healpix-convert ClimateDTConverter",
 }
 
-DEPTH = 7
+LEVEL = 7
 #: Beyond healpix-convert's surface variables (its CDT_SFC_VARIABLE_META).
 EXTRA_PARAMS = {"tprate": ("260048", "kg m-2 s-1", "Total precipitation rate")}
 PARAM_ID = {name: meta[0] for name, meta in
@@ -104,7 +104,7 @@ class MonthConverter(ClimateDTConverter):
 
 @dataclass(frozen=True)
 class MonthlyMeans:
-    """Monthly mean of each variable over ``cell_ids`` (depth-7 WGS84 cells)."""
+    """Monthly mean of each variable over ``cell_ids`` (level-7 WGS84 cells)."""
 
     year: int
     month: int
@@ -135,9 +135,9 @@ class MonthlyMeans:
             np.isin(self.cell_ids, self.filled_cells).astype(np.int8),
             {"long_name": "1 where the PSF kernel had too little support and healpix-resample's "
                           "fallback filled the cell", "units": "1"})
-        return cell_dataset(self.cell_ids, DEPTH, variables, {
+        return cell_dataset(self.cell_ids, LEVEL, variables, {
             "title": f"Climate DT {SOURCE['model']} {SOURCE['experiment']} monthly means "
-                     f"on HEALPix depth {DEPTH}",
+                     f"on HEALPix level {LEVEL}",
             "source": SOURCE["name"], "source_access": SOURCE["access"],
             "valid_time": "monthly mean",
             "resampling_method": f"{self.method} (sphere -> WGS84, healpix-resample)",
@@ -190,9 +190,9 @@ class MonthlySampler:
         if self.method == "bilinear_conservative":
             from healpix_connector.resampling import BilinearConservative
 
-            self._resampler = BilinearConservative(lon, lat, np.sort(self.cell_ids.astype(np.uint64)), DEPTH)
+            self._resampler = BilinearConservative(lon, lat, np.sort(self.cell_ids.astype(np.uint64)), LEVEL)
             return
-        common = dict(lon_deg=lon, lat_deg=lat, level=DEPTH, out_cell_ids=self.cell_ids,
+        common = dict(lon_deg=lon, lat_deg=lat, level=LEVEL, out_cell_ids=self.cell_ids,
                       ellipsoid="WGS84", verbose=False)
         if self.method == "nearest":
             self._resampler = healpix_resample.NearestResampler(**common)
@@ -237,7 +237,7 @@ class MonthlySampler:
         if not self.keep_grib:
             conv._grib_path().unlink(missing_ok=True)
         return MonthlyMeans(year=year, month=month, cell_ids=self.cell_ids, values=values,
-                            method=self.method, support_m=cell_size_m(DEPTH),
+                            method=self.method, support_m=cell_size_m(LEVEL),
                             filled_cells=self._filled, clipped_cells=clipped)
 
 

@@ -97,7 +97,7 @@ def bioclim(path: Path) -> tuple[dict, np.ndarray, np.ndarray]:
 
 
 def main(repo: Path, nside: int = 256):
-    depth = int(np.log2(nside))
+    level = int(np.log2(nside))
     theirs = xr.open_dataset(repo / "data/clean/predictors_cells.nc", group=f"nside_{nside}")
     cells = theirs["cell"].values.astype(np.uint64)
     chelsa_offset = {"bio1": -273.15, "bio4": 0.0, "bio12": 0.0, "bio15": 0.0}
@@ -108,13 +108,13 @@ def main(repo: Path, nside: int = 256):
         base.unlink()
     theirs[VAR4].to_netcdf(base, mode="w", group=f"nside_{nside}", engine="netcdf4")
     print(f"wrote {base.name} (CHELSA, {VAR4})")
-    report = {"nside": nside, "depth": depth, "periods": {}}
+    report = {"nside": nside, "level": level, "periods": {}}
 
     for period in PERIODS:
         fields, lon, lat = bioclim(fetch(period))
         data, diffs = {}, {}
         for v, arr in fields.items():
-            s = sample_cells_from_grid(arr, lon, lat, cells, depth, 0.25)
+            s = sample_cells_from_grid(arr, lon, lat, cells, level, 0.25)
             data[v] = s.value
             chelsa = theirs[v].values * 0.1 + chelsa_offset[v]
             d = np.abs(chelsa - s.value)

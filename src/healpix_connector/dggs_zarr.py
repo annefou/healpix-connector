@@ -22,6 +22,7 @@ from healpix_connector.conventions import (
     INDEXING_SCHEME,
     INVERSE_FLATTENING,
     SEMI_MAJOR_AXIS_M,
+    _was_depth,
 )
 
 DGGS_CONVENTION = {
@@ -48,14 +49,15 @@ WGS84 = {
 }
 
 
-def dggs_attrs(depth: int) -> dict:
-    """Group attributes declaring a NESTED WGS84 HEALPix grid at ``depth``."""
+@_was_depth
+def dggs_attrs(level: int) -> dict:
+    """Group attributes declaring a NESTED WGS84 HEALPix grid at ``level``."""
     return {
         "Conventions": CF_CONVENTIONS,
         "zarr_conventions": [DGGS_CONVENTION],
         "dggs": {
             "name": "healpix",
-            "refinement_level": int(depth),
+            "refinement_level": int(level),
             "indexing_scheme": "nested",
             "ellipsoid": dict(WGS84),
             "spatial_dimension": "cells",
@@ -65,7 +67,8 @@ def dggs_attrs(depth: int) -> dict:
     }
 
 
-def cell_dataset(cell_ids, depth: int, variables: dict, attrs: dict, *, time_bounds=None):
+@_was_depth
+def cell_dataset(cell_ids, level: int, variables: dict, attrs: dict, *, time_bounds=None):
     """A DGGS-Zarr dataset of ``variables`` over ``cell_ids`` (sorted on the way in).
 
     ``variables`` maps a name to ``(values, var_attrs)``; values are ``(cells,)``
@@ -87,14 +90,14 @@ def cell_dataset(cell_ids, depth: int, variables: dict, attrs: dict, *, time_bou
             raise ValueError(f"{name} has a time axis but no time_bounds were given")
         data[name] = (("cells",) if v.ndim == 1 else ("time", "cells"), v[..., order],
                       {**va, "grid_mapping": "crs"})
-    data["crs"] = ((), np.int8(0), cf_grid_mapping_attrs(depth))
+    data["crs"] = ((), np.int8(0), cf_grid_mapping_attrs(level))
     coords = {"cell_ids": ("cells", ids[order], {"standard_name": "healpix_index", "units": "1"})}
     if time_bounds is not None:
         tb = np.asarray(time_bounds, dtype="datetime64[ns]")
         coords["time"] = ("time", tb[:, 0], {"bounds": "time_bnds", "standard_name": "time"})
         data["time_bnds"] = (("time", "bnds"), tb)
     ds = xr.Dataset(data, coords=coords)
-    ds.attrs.update(dggs_attrs(depth))
+    ds.attrs.update(dggs_attrs(level))
     ds.attrs.update(attrs)
     return ds
 
@@ -125,11 +128,12 @@ def month_bounds(year: int, months) -> "np.ndarray":
     return np.stack([starts, starts + np.timedelta64(1, "M")], axis=1).astype("datetime64[s]")
 
 
-def cf_grid_mapping_attrs(depth: int) -> dict:
+@_was_depth
+def cf_grid_mapping_attrs(level: int) -> dict:
     """Attributes of the scalar ``crs`` grid-mapping variable."""
     return {
         "grid_mapping_name": "healpix",
-        "refinement_level": int(depth),
+        "refinement_level": int(level),
         "indexing_scheme": "nested",
         "reference_ellipsoid_name": "WGS84",
         "semi_major_axis": WGS84["semi_major_axis"],

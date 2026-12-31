@@ -1,5 +1,5 @@
 {
-  "claim": "a coarser depth rolled up by cell >> 2 equals a direct build, exactly",
+  "claim": "a coarser level rolled up by cell >> 2 equals a direct build, exactly",
   "source": {
     "dataset": "CHELSA v2.1 bio5",
     "bbox": [
@@ -12,12 +12,12 @@
     "oversample": 10
   },
   "finest": {
-    "depth": 13,
+    "level": 13,
     "cells": 303451,
     "cell_size_m": 796,
     "build_from_source_s": 6.63
   },
-  "depths": {
+  "levels": {
     "12": {
       "cells": 76244,
       "cell_size_m": 1592,

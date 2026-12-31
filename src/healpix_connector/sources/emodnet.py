@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from healpix_connector.binning import bin_to_cells, needed_oversample
-from healpix_connector.conventions import box_area_m2
+from healpix_connector.conventions import box_area_m2, _was_depth
 
 WFS = "https://ows.emodnet-humanactivities.eu/wfs"
 
@@ -200,8 +200,9 @@ def _grid(intensity: Intensity, values: np.ndarray):
     return grid, lon_axis, lat_axis
 
 
-def to_cells(intensity: Intensity, depth: int, *, oversample: int | None = None):
-    """Bin the *density* onto HEALPix cells at ``depth``.
+@_was_depth
+def to_cells(intensity: Intensity, level: int, *, oversample: int | None = None):
+    """Bin the *density* onto HEALPix cells at ``level``.
 
     The density, not the published per-c-square value: an area-weighted mean of
     densities is a density, whereas an area-weighted mean of per-cell figures is
@@ -210,8 +211,8 @@ def to_cells(intensity: Intensity, depth: int, *, oversample: int | None = None)
     grid, lon_axis, lat_axis = _grid(intensity, intensity.density)
     if oversample is None:
         oversample = needed_oversample(
-            depth, C_SQUARE_DEG, float(np.mean(intensity.lat))
+            level, C_SQUARE_DEG, float(np.mean(intensity.lat))
         )
     return bin_to_cells(
-        grid, lon_axis, lat_axis, depth, C_SQUARE_DEG, oversample=oversample
+        grid, lon_axis, lat_axis, level, C_SQUARE_DEG, oversample=oversample
     )

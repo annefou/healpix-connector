@@ -3,7 +3,7 @@
   "id": "DE8221341",
   "name": "Bodensee Hinterland bei Überlingen",
   "area_km2": 3.344,
-  "depth": 20,
+  "level": 20,
   "boundary": "https://dataspace.bmdproject.eu/sites/DE8221341/geojson"
  },
  "records_read": 40270,

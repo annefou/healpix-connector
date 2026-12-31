@@ -1,5 +1,5 @@
 {
-  "healpix_depth": 10,
+  "healpix_level": 10,
   "lonlat_step_deg": 0.057258,
   "cell_area_km2": {
     "healpix": 40.5364,

@@ -18,9 +18,9 @@ What to expect, and the second point is the one that matters:
 
 - HEALPix is *exactly* isotropic in the equatorial belt (|lat| < 41.81 deg), where
   its cells are true quadrilaterals, and departs from it in the polar caps.
-- The departure does not shrink with depth. It is a property of the projection, not
+- The departure does not shrink with level. It is a property of the projection, not
   a discretisation error, so refining the grid does not remove it. It is, however,
-  *bounded*: about 1.85 at worst, anywhere on Earth, at any depth.
+  *bounded*: about 1.85 at worst, anywhere on Earth, at any level.
 - A lon/lat grid is unbounded. Its meridional and zonal steps diverge as cos(lat),
   reaching 11.5 at 85 deg and growing without limit toward the pole.
 
@@ -63,7 +63,7 @@ from healpix_connector.conventions import ELLIPSOID, cell_area_m2
 from healpix_connector.conventions import _AUTHALIC_RADIUS_M as R
 
 LATITUDES = (0.0, 15.0, 30.0, 41.0, 45.0, 55.0, 60.0, 70.0, 75.0, 85.0)
-HEALPIX_DEPTH = 10
+HEALPIX_LEVEL = 10
 LON_SAMPLES = np.arange(-180.0, 180.0, 0.37)
 
 
@@ -76,9 +76,9 @@ def geodesic_m(lon1, lat1, lon2, lat2):
     return R * np.arccos(np.clip(c, -1.0, 1.0))
 
 
-def healpix_spread(lat, depth):
+def healpix_spread(lat, level):
     """Spread over the four edge-sharing neighbours."""
-    d8 = np.uint8(depth)
+    d8 = np.uint8(level)
     lons = LON_SAMPLES
     cells = np.unique(
         np.asarray(
@@ -108,11 +108,11 @@ def lonlat_spread(lat, step_deg):
 
 
 def main() -> None:
-    hp_area_km2 = cell_area_m2(HEALPIX_DEPTH) / 1e6
+    hp_area_km2 = cell_area_m2(HEALPIX_LEVEL) / 1e6
     # Match areas: the lon/lat step whose equatorial cell has the same area.
     step_deg = float(np.degrees(np.sqrt(hp_area_km2 * 1e6) / R))
 
-    print(f"HEALPix depth {HEALPIX_DEPTH}: {hp_area_km2:.3f} km2 per cell")
+    print(f"HEALPix level {HEALPIX_LEVEL}: {hp_area_km2:.3f} km2 per cell")
     print(f"lon/lat step {step_deg:.4f} deg: {hp_area_km2:.3f} km2 at the equator\n")
 
     print("Spread of neighbour distance, max/min per cell. 1.0 is isotropic.\n")
@@ -121,7 +121,7 @@ def main() -> None:
     print("-" * 44)
 
     report: dict = {
-        "healpix_depth": HEALPIX_DEPTH,
+        "healpix_level": HEALPIX_LEVEL,
         "lonlat_step_deg": round(step_deg, 6),
         "cell_area_km2": {
             "healpix": round(hp_area_km2, 4),
@@ -136,7 +136,7 @@ def main() -> None:
         "by_latitude": {},
     }
     for lat in LATITUDES:
-        hp, ll = healpix_spread(lat, HEALPIX_DEPTH), lonlat_spread(lat, step_deg)
+        hp, ll = healpix_spread(lat, HEALPIX_LEVEL), lonlat_spread(lat, step_deg)
         print(
             f"{lat:>5.0f} | {np.median(hp):>8.3f}{np.percentile(hp, 99):>7.3f}{hp.max():>7.3f}"
             f" | {ll[0]:>8.3f}"

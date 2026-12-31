@@ -53,31 +53,31 @@ def climatology(sampler: climatedt.MonthlySampler, period: str) -> dict:
 
 
 def main(repo: Path, nside: int = 256):
-    depth = int(np.log2(nside))
+    level = int(np.log2(nside))
     theirs = xr.open_dataset(repo / "data/clean/predictors_cells.nc", group=f"nside_{nside}")
     cells = theirs["cell"].values.astype(np.uint64)
-    # Climate DT's cells are depth 7; the study's are depth 8, so each study
+    # Climate DT's cells are level 7; the study's are level 8, so each study
     # cell inherits its parent's value and the support is the ~51 km source cell.
-    parents = cells >> np.uint64(2 * (depth - climatedt.DEPTH))
+    parents = cells >> np.uint64(2 * (level - climatedt.LEVEL))
     source_cells = np.unique(parents).astype(np.int64)
     sampler = climatedt.MonthlySampler(source_cells, VARIABLES)
-    print(f"{len(cells)} study cells at depth {depth} -> {len(source_cells)} "
-          f"Climate DT cells at depth {climatedt.DEPTH}")
+    print(f"{len(cells)} study cells at level {level} -> {len(source_cells)} "
+          f"Climate DT cells at level {climatedt.LEVEL}")
 
-    report = {"nside": nside, "source_depth": climatedt.DEPTH, "source": climatedt.SOURCE,
-              "sampling": f"inherited from depth {climatedt.DEPTH}", "periods": {}}
+    report = {"nside": nside, "source_level": climatedt.LEVEL, "source": climatedt.SOURCE,
+              "sampling": f"inherited from level {climatedt.LEVEL}", "periods": {}}
     fields = {}
     for period in PERIODS:
         coarse = climatology(sampler, period)
         take = np.searchsorted(source_cells, parents.astype(np.int64))
-        fields[period] = {v: coarse[v][take] for v in coarse}  # depth 7 -> depth 8
+        fields[period] = {v: coarse[v][take] for v in coarse}  # level 7 -> level 8
         out = repo / f"data/clean/predictors_cells_cdt_{period}.nc"
         out.unlink(missing_ok=True)
         xr.Dataset(
             {v: (("cell",), fields[period][v]) for v in fields[period]},
             coords={"cell": ("cell", cells.astype(np.int64)),
                     "lon": ("cell", theirs["lon"].values), "lat": ("cell", theirs["lat"].values)},
-            attrs={**theirs.attrs, "period": period, "support_depth": climatedt.DEPTH,
+            attrs={**theirs.attrs, "period": period, "support_level": climatedt.LEVEL,
                    "source": f"Climate DT SSP3-7.0 {period} via healpix-connector "
                              f"(healpix-convert ClimateDTConverter, PSF sphere->WGS84)"},
         ).to_netcdf(out, mode="w", group=f"nside_{nside}", engine="netcdf4")

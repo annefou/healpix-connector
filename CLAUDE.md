@@ -14,8 +14,10 @@ Design note: "GRID4EARTH HEALPix data service, with a biodiversity extension"
 - NESTED ordering only; parent = cell >> 2.
 - Always pass `ellipsoid="WGS84"` to healpix-geo: its default is `"sphere"`.
   Use `healpix_connector.conventions.ELLIPSOID`.
-- Say *depth* in code and prose. healpix-resample's `level` and the zarr metadata's
-  `refinement_level` are the same number; map at the boundary.
+- Say *level* in code and prose (changed from *depth* on 2026-12-31, to follow healpix-geo #147 and
+  #266). It is `refinement_level` in CF and Zarr metadata, and still `depth` in `healpix_geo.nested`: map
+  at the boundary. Keep *depth* for the sea. Old names (`depth=`, `.depth`, `at_depth`) work until 1.0
+  through `conventions._was_depth`; new functions do not need it.
 - Occurrences are read on request, never mirrored. Large requests use a GBIF
   download (record-level, with DOI), read by `gbif.download_records` (archive deleted after
   reading unless `keep_archive`). Any Darwin Core Archive (IPT, OBIS export) goes through
@@ -82,11 +84,11 @@ Design note: "GRID4EARTH HEALPix data service, with a biodiversity extension"
   **260048 `tprate`** (instantaneous rate, kg m-2 s-1). Date ranges and several
   params in one request work (a month, 2 params, 2 times ~ 46 MB in seconds).
   The GRIB is native `gridType=healpix, Nside=128, orderingConvention=nested`,
-  i.e. depth 7 **on a sphere** - look study cells up with `ellipsoid="sphere"`
+  i.e. level 7 **on a sphere** - look study cells up with `ellipsoid="sphere"`
   rather than assuming ids match WGS84 ones.
   Measured 2026-09-22.
 - Climate DT **generation 2** (measured 2026-10-23, IFS-FESOM on LUMI, IFS-NEMO on MareNostrum 5):
-  monthly stream `clmn` exists at `high` (depth 10) and `standard` (depth 7), hist 1990-2014 and
+  monthly stream `clmn` exists at `high` (level 10) and `standard` (level 7), hist 1990-2014 and
   SSP3-7.0 2015-2049; it has `avg_2t`, `avg_tprate`, `avg_2d` but **no monthly max/min temperature**,
   and **short names can resolve to other fields** (`mx2t24` returned `avg_snswrfcs`): request by
   numeric id and check `paramId` of every message. MareNostrum 5 drops ~500 MB transfers; ask for
@@ -94,7 +96,7 @@ Design note: "GRID4EARTH HEALPix data service, with a biodiversity extension"
   `sources/climatedt_gen2.json` (update that file, not the code).
 - Sphere -> WGS84 for same-size grids: `resampling.BilinearConservative` (healpix-resample bilinear,
   conservative mode, normalised) differs from an exact polygon overlap by 0.07 degC on average at
-  depth 10; taking the same id instead is off by 0.80 degC (6.7 at the 99th percentile). Never PSF.
+  level 10; taking the same id instead is off by 0.80 degC (6.7 at the 99th percentile). Never PSF.
 - CHELSA's published bio layers, checked against its **own** monthly layers (a 1-degree
   window at 39N 6W, `examples/verify_chelsa_scaling.py`): `bio4` = **100 x the population
   standard deviation** (ratio 100.00; ddof=1 gives 95.74), which is WorldClim's convention
@@ -121,7 +123,7 @@ Design note: "GRID4EARTH HEALPix data service, with a biodiversity extension"
   106,669 km2, Novaya Zemlya and Franz Josef Land being filed under parts whose own shells
   come to 12 km2 between them. Subtracting per part leaves the islands in. **Touched is not
   contained**: drop only cells a hole *contains* from the covering set, and cells a hole
-  *touches* from the interior set. At depth 10 a cell is 41 km2, so the other way an islet of
+  *touches* from the interior set. At level 10 a cell is 41 km2, so the other way an islet of
   0.5 km2 takes all of it, and 27.3.d.29's 9,654 holes gave 29,267-36,442 km2 against a true
   47,083. Both bugs were in `sites`, so Natura 2000 and EUNIS were affected too, and both
   showed up as bounds on the wrong side of a published figure rather than as an exception.
@@ -143,11 +145,11 @@ Design note: "GRID4EARTH HEALPix data service, with a biodiversity extension"
   **Bounds collapse to a point for a plain cell array, and that is correct.** An array of ids
   does not know where its boundary is ambiguous; only a `Site` carries interior, centre and
   covering. Widening a bare array's interval would invent an uncertainty nobody measured.
-  **Coarsening a change set is not net-preserving.** `Change.at_depth` coarsens gained, lost
+  **Coarsening a change set is not net-preserving.** `Change.at_level` coarsens gained, lost
   and retained independently, so a gained cell and a neighbouring lost one roll up into the
   same parent and it appears in both. Measured: Greater North Sea against ICES area 27.4.b
-  nets -387,730 km2 at depth 10 and -501,354 km2 at depth 8, with 3 parents in both
-  directions. Always report the depth beside the number. `to_depth` refuses to refine, since
+  nets -387,730 km2 at level 10 and -501,354 km2 at level 8, with 3 parents in both
+  directions. Always report the level beside the number. `to_level` refuses to refine, since
   a coarse cell does not say which children were in the set.
   Equal-area cells make **area** statistics unbiased and do nothing about **sampling** bias,
   so an indicator built on occurrence records inherits that bias undiminished. Do not claim

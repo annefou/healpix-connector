@@ -11,7 +11,7 @@ or surprising result, please include:
 - the code you ran, reduced as far as you can;
 - what you expected and what you got;
 - the result's `provenance`, which holds the version, query and taxonomy;
-- the depth you worked at.
+- the level you worked at.
 
 Repositories change their services without notice, so a connector that worked last
 month and fails today is worth reporting.

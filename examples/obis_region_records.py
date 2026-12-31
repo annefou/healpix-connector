@@ -15,7 +15,7 @@ from healpix_connector.connectors import obis
 from healpix_connector.region import Region
 
 REGION = Region.from_bbox(-9.5, 42.0, -8.5, 43.0)
-DEPTH = 8
+LEVEL = 8
 
 
 def main():
@@ -28,11 +28,11 @@ def main():
 
     res = obis.search(REGION, aphia_id=name["aphia_id"],
                       filters={"startdate": "2015-01-01", "enddate": "2024-12-31"})
-    rows = obis.to_cells(res.records, DEPTH)
+    rows = obis.to_cells(res.records, LEVEL)
     known = [r for r in rows if r["footprint_known"]]
     flagged = [r for r in rows if r["flags"]]
     print(f"{res.provenance['matched_in_query_polygon']} in the query polygon, "
-          f"{len(rows)} kept in the region, on {len({r['cell'] for r in rows})} cells at depth {DEPTH}")
+          f"{len(rows)} kept in the region, on {len({r['cell'] for r in rows})} cells at level {LEVEL}")
     print(f"{len(known)} records state their positional uncertainty; {len(flagged)} carry OBIS flags")
 
     report = {"taxon": name, "region_statistics": counts, "provenance": res.provenance,

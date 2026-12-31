@@ -5,7 +5,7 @@ The folder holds the counts themselves and everything needed to understand them:
 - ``cube.zarr``: the cube, as one Zarr v3 store with two groups. ``rows`` is the
   stored cube, one row per taxon, year, cell, stated uncertainty and type of record; :func:`read`
   gives the :class:`~healpix_connector.cube.Cube` back. ``counts/10`` is the same
-  records as taxon x year x cell at a coarser depth, to combine with other HEALPix
+  records as taxon x year x cell at a coarser level, to combine with other HEALPix
   data and to show on a map. The metadata follow the GRID4EARTH stores: CF-1.13
   with its HEALPix grid mapping, the DGGS Zarr convention on the level, and EOPF's
   ``stac_discovery`` (a STAC item) on the root.
@@ -32,6 +32,7 @@ from pathlib import Path
 
 import numpy as np
 
+from healpix_connector.conventions import _was_depth
 from healpix_connector import __version__
 from healpix_connector.cube import Cube
 from healpix_connector.dggs_zarr import CF_CONVENTIONS, cell_dataset, cf_grid_mapping_attrs, raster_bands
@@ -89,13 +90,14 @@ def _chunks(v):
     return BloscCodec(cname="zstd", clevel=9, shuffle="shuffle", typesize=v.dtype.itemsize)
 
 
-def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
+@_was_depth
+def write_zarr(cube: Cube, path, *, level: int = 10, attrs: dict | None = None,
                root_attrs: dict | None = None):
-    """The cube as one Zarr v3 store, and the DGGS dataset written in ``counts/<depth>``.
+    """The cube as one Zarr v3 store, and the DGGS dataset written in ``counts/<level>``.
 
     ``rows`` holds one array per column, sorted by cell. Taxa are numbered, because
     repositories use both numbers and text as identifiers. The ids and names are
-    attributes of ``taxon``, and CF's taxon name and identifier are coordinates. ``counts/<depth>`` holds ``records``,
+    attributes of ``taxon``, and CF's taxon name and identifier are coordinates. ``counts/<level>`` holds ``records``,
     ``records_certain`` and ``records_possible`` per taxon, year and cell, one chunk
     per taxon, their totals per cell, and ``records_all_years`` per taxon and cell. Zero, or no value in the totals, means that nothing
     was recorded.
@@ -138,9 +140,9 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
     rows = xr.Dataset({k: (("rows",), v, {**a, "grid_mapping": "crs"} if k in ("n", "uncertainty_m") else a)
                        for k, (v, a) in columns.items()})
     # no ``dggs`` declaration here: that convention is for one value per cell
-    rows["crs"] = ((), np.int8(0), cf_grid_mapping_attrs(cube.depth))
+    rows["crs"] = ((), np.int8(0), cf_grid_mapping_attrs(cube.level))
 
-    d = cube.at_depth(depth)
+    d = cube.at_level(level)
     total = d.groupby("cell")[["n", "n_certain", "n_possible"]].sum()
     seen = d[d["n"] > 0].groupby("cell")["taxon_id"].nunique().reindex(total.index, fill_value=0)
     text = {"records": ("n", "records published in the cell"),
@@ -152,7 +154,7 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
               for k, (col, label) in text.items()}
     totals["taxa_total"] = (blank(seen.to_numpy()),
                             {"long_name": "taxa with at least one record published in the cell", "units": "1"})
-    ds = cell_dataset(total.index.to_numpy(dtype=np.uint64), depth, totals,
+    ds = cell_dataset(total.index.to_numpy(dtype=np.uint64), level, totals,
                       {"comment": "Counts of records, not abundance. Zero, or no value in the totals, "
                                   "means nothing was recorded.",
                        **(attrs or {})})
@@ -179,8 +181,8 @@ def write_zarr(cube: Cube, path, *, depth: int = 10, attrs: dict | None = None,
     # (Zarr v3 sharding), so that thousands of species are not thousands of files.
     shape = (len(ids), last - first + 1, len(total))
     per_file = min(len(ids), max(1, _SHARD_BYTES // (4 * shape[1] * shape[2])))
-    group = f"counts/{depth}"
-    head = {"Conventions": CF_CONVENTIONS, **(root_attrs or {}), **(attrs or {}), "cube": {"depth": cube.depth, "left_out": cube.left_out},
+    group = f"counts/{level}"
+    head = {"Conventions": CF_CONVENTIONS, **(root_attrs or {}), **(attrs or {}), "cube": {"level": cube.level, "left_out": cube.left_out},
             "provenance": cube.provenance}
     xr.Dataset(attrs=head).to_zarr(path, mode="w-", zarr_format=3, consolidated=False)
     for name, part in (("rows", rows), (group, ds)):
@@ -231,9 +233,10 @@ def _source_url(d: dict) -> str:
     return d.get("url") or f"urn:uuid:{d['dataset_id']}"
 
 
+@_was_depth
 def write(cube: Cube, folder, *, name: str, version: str, title: str, description: str,
           recipe: dict, datasets: list[dict], creator: dict, started: str, ended: str,
-          publisher: dict | None = None, bbox=None, map_depth: int = 10, geoparquet: bool = False, base_url: str | None = None,
+          publisher: dict | None = None, bbox=None, map_level: int = 10, geoparquet: bool = False, base_url: str | None = None,
           software_version: str = __version__) -> Path:
     """Write ``cube`` to a new ``folder`` and return its path.
 
@@ -275,13 +278,13 @@ def write(cube: Cube, folder, *, name: str, version: str, title: str, descriptio
     bbox = [float(v) for v in bbox]
     item = _stac_item(cube, title, description, name, version, licence, datasets, creator, ended,
                       years, bbox, publisher, software_version)
-    ds = write_zarr(cube, folder / "cube.zarr", depth=map_depth,
+    ds = write_zarr(cube, folder / "cube.zarr", level=map_level,
                     attrs={"title": title, "license": licence, "version": version},
                     root_attrs={"stac_discovery": {**item, "assets": {}}})
     if geoparquet:
         write_geoparquet(cube, folder / "counts.parquet")
     _readme(folder, cube, title, description, name, version, licence, datasets, creator, ended,
-            years, map_depth, software_version)
+            years, map_level, software_version)
     _json(folder / "item.json", {**item, "assets": _assets(folder, ds, base_url)})
     _crate(folder, title, description, name, version, licence, datasets, creator, started, ended,
            publisher, software_version)
@@ -322,7 +325,7 @@ def write_geoparquet(cube: Cube, path) -> None:
         # without a "crs", the specification says longitude and latitude on WGS84
         "encoding": "WKB", "geometry_types": ["Point"],
         "bbox": [float(v) for v in (lon.min(), lat.min(), lon.max(), lat.max())]}}}
-    healpix = {"depth": cube.depth, "indexing_scheme": "nested", "ellipsoid": "WGS84", "column": "cell"}
+    healpix = {"level": cube.level, "indexing_scheme": "nested", "ellipsoid": "WGS84", "column": "cell"}
     table = table.replace_schema_metadata({"geo": json.dumps(geo), "healpix": json.dumps(healpix)})
     pq.write_table(table, path, compression="zstd", row_group_size=100_000)
 
@@ -348,12 +351,12 @@ def read(path) -> Cube:
         t.insert(4, "record_type", kinds[rows["record_type"][:]])
         order.append("record_type")
     t = t.sort_values(order, ignore_index=True)
-    return Cube(about["depth"], t, dict(zip(ids, names["taxon_names"])), about["left_out"],
+    return Cube(about["level"] if "level" in about else about["depth"], t, dict(zip(ids, names["taxon_names"])), about["left_out"],
                 root.attrs["provenance"])
 
 
 def _readme(folder, cube, title, description, name, version, licence, datasets, creator, ended,
-            years, map_depth, software_version):
+            years, map_level, software_version):
     parquet = ("| `counts.parquet` | The rows as GeoParquet, with a point per cell: opens in QGIS or DuckDB |\n"
                if (folder / "counts.parquet").exists() else "")
     # xarray reads times in nanoseconds unless told otherwise, which start in 1677
@@ -394,7 +397,7 @@ people looked. No row means nothing was recorded, not that the taxon is absent.
 
 The metadata follow CF-1.13, the DGGS Zarr convention and EOPF (`stac_discovery`).
 
-`counts/{map_depth}` holds the records per taxon, year and HEALPix cell at depth {map_depth}, to
+`counts/{map_level}` holds the records per taxon, year and HEALPix cell at level {map_level}, to
 combine with other HEALPix data. A step of `time` is a whole year: its date, 1 January,
 is only the first day of that year, not the day of a record. `records` is the count as published, `records_certain` the lowest
 count and `records_possible` the highest, given the stated uncertainties.
@@ -407,7 +410,7 @@ ending in `_total` add up all taxa and years, for maps.
 | --- | --- |
 | `taxon` | Taxon number. Its attributes `taxon_ids` and `taxon_names` give the {cube.provenance['cube']['taxonomy']} ids and names |
 | `year` | Year of the event, not of publication |
-| `cell_ids` | HEALPix cell at depth {cube.depth}, NESTED, WGS84 |
+| `cell_ids` | HEALPix cell at level {cube.level}, NESTED, WGS84 |
 | `uncertainty_m` | Stated uncertainty of the position in metres; NaN if none is stated |
 {kind_row}| `n` | Number of records |
 
@@ -416,13 +419,13 @@ ending in `_total` add up all taxa and years, for maps.
 ```python
 import xarray as xr
 
-xr.open_zarr("cube.zarr", group="counts/{map_depth}"{old}          # taxon, time and cell
+xr.open_zarr("cube.zarr", group="counts/{map_level}"{old}          # taxon, time and cell
 
 from healpix_connector import cube_files
 from healpix_connector.reporting import ReportingGrid
 
 cube = cube_files.read(".")
-{without}cube.at_depth(10)                                              # coarser HEALPix cells
+{without}cube.at_level(10)                                              # coarser HEALPix cells
 cube.on_grid(ReportingGrid.eea(10_000.0, (-11, 48, -5, 52)))   # the 10 km EEA grid
 ```
 """, encoding="utf-8")
@@ -479,7 +482,7 @@ def _stac_item(cube, title, description, name, version, licence, datasets, creat
             "processing:datetime": _utc(ended),
             "processing:software": {"healpix-connector": software_version},
             "processing:lineage": f"{cube.n_records} records of {len(datasets)} datasets counted per "
-                                  f"taxon, year and HEALPix cell at depth {cube.depth} (NESTED, WGS84).",
+                                  f"taxon, year and HEALPix cell at level {cube.level} (NESTED, WGS84).",
         },
         "links": [{"rel": "license", "href": _LICENCES[licence], "type": "text/html"}]
                  + [{"rel": "derived_from", "href": _source_url(d), "title": d.get("title")} for d in datasets],

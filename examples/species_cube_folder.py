@@ -119,7 +119,7 @@ def main(name: str, version: str, base_url: str | None = None) -> None:
     folder = cube_files.write(
         c, ROOT / "data" / "cubes" / name / version, name=name, version=version,
         title=about["title"], description=description,
-        recipe={"connector": "obis", "aphia_id": about["aphia_id"], "bbox": about["bbox"], "depth": c.depth,
+        recipe={"connector": "obis", "aphia_id": about["aphia_id"], "bbox": about["bbox"], "level": c.level,
                 "max_uncertainty_m": limit, "since": since, "script": "examples/species_cube_folder.py",
                 "datasets_left_out": [{"dataset_id": d["dataset_id"], "title": d["title"], "license": d["license"]}
                                       for d in refused],

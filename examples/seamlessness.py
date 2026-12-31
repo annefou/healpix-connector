@@ -43,13 +43,13 @@ from healpix_connector.reporting import (
 from grid_area_errors import polygon_areas, _square_outlines
 
 OUT = Path(__file__).parent / "results"
-DEPTH = 8  # 25 km cells: coarse enough that the global cases stay quick
+LEVEL = 8  # 25 km cells: coarse enough that the global cases stay quick
 
 
-def _box_cells(centre, size, depth):
+def _box_cells(centre, size, level):
     import healpix_geo.nested as hn
 
-    got = hn.box_coverage(centre, size, 0.0, depth, ellipsoid=ELLIPSOID, flat=True)
+    got = hn.box_coverage(centre, size, 0.0, level, ellipsoid=ELLIPSOID, flat=True)
     return np.asarray(got[0] if isinstance(got, tuple) else got, dtype="uint64")
 
 
@@ -57,8 +57,8 @@ def antimeridian():
     """A 2-degree box centred on 180: one index space against an inverted bbox."""
     import healpix_geo.nested as hn
 
-    cells = _box_cells((180.0, 0.0), (2.0, 2.0), DEPTH)
-    lon, lat = hn.healpix_to_lonlat(cells, DEPTH, ellipsoid=ELLIPSOID)
+    cells = _box_cells((180.0, 0.0), (2.0, 2.0), LEVEL)
+    lon, lat = hn.healpix_to_lonlat(cells, LEVEL, ellipsoid=ELLIPSOID)
     lon180 = ((lon + 180.0) % 360.0) - 180.0
     east = int((lon180 > 170.0).sum())
     west = int((lon180 < -170.0).sum())
@@ -74,7 +74,7 @@ def antimeridian():
     except Exception as exc:  # noqa: BLE001 - the failure *is* the result
         projected = {"built": False, "error": f"{type(exc).__name__}: {exc}"}
 
-    areas = np.full(cells.size, cell_area_m2(DEPTH))
+    areas = np.full(cells.size, cell_area_m2(LEVEL))
     out = {"healpix": {"cells": int(cells.size),
                        "cells_east_of_170E": east, "cells_west_of_170W": west,
                        "spans_the_line": bool(east and west),
@@ -143,32 +143,32 @@ def with_latitude():
         la = np.array([[lat, lat, lat + step, lat + step]])
         rows[f"{lat:.0f}N"] = {
             "lonlat_cell_km2": round(float(polygon_areas(lo, la)[0] / 1e6), 4),
-            "healpix_cell_km2": round(cell_area_m2(DEPTH) / 1e6, 4),
+            "healpix_cell_km2": round(cell_area_m2(LEVEL) / 1e6, 4),
         }
     base = rows["0N"]["lonlat_cell_km2"]
     for k, v in rows.items():
         v["lonlat_fraction_of_equator"] = round(v["lonlat_cell_km2"] / base, 4)
         print(f"3. {k:>4}: lon/lat 5' cell {v['lonlat_cell_km2']:7.3f} km2 "
               f"({v['lonlat_fraction_of_equator']:.3f} of the equator's), "
-              f"HEALPix depth {DEPTH} cell {v['healpix_cell_km2']:.3f} km2")
+              f"HEALPix level {LEVEL} cell {v['healpix_cell_km2']:.3f} km2")
     return rows
 
 
 def same_everywhere():
-    """One depth, three far-apart places: identical area, parentage still a shift."""
+    """One level, three far-apart places: identical area, parentage still a shift."""
     import healpix_geo.nested as hn
 
     places = {"equator_atlantic": (-30.0, 0.0), "high_north": (150.0, 85.0),
               "antimeridian": (179.9, 0.0)}
-    ids = {k: int(hn.lonlat_to_healpix(np.array([lo]), np.array([la]), DEPTH,
+    ids = {k: int(hn.lonlat_to_healpix(np.array([lo]), np.array([la]), LEVEL,
                                        ellipsoid=ELLIPSOID)[0])
            for k, (lo, la) in places.items()}
-    out = {"depth": DEPTH, "cell_area_km2": round(cell_area_m2(DEPTH) / 1e6, 6),
+    out = {"level": LEVEL, "cell_area_km2": round(cell_area_m2(LEVEL) / 1e6, 6),
            "cells": ids,
            "parent_is_a_bit_shift": {k: {"cell": v, "parent": v >> 2,
-                                         "parent_area_km2": round(cell_area_m2(DEPTH - 1) / 1e6, 6)}
+                                         "parent_area_km2": round(cell_area_m2(LEVEL - 1) / 1e6, 6)}
                                      for k, v in ids.items()}}
-    print(f"4. depth {DEPTH} cell is {cell_area_m2(DEPTH)/1e6:.6f} km2 at every one of "
+    print(f"4. level {LEVEL} cell is {cell_area_m2(LEVEL)/1e6:.6f} km2 at every one of "
           f"{', '.join(places)}")
     print(f"   and parent = cell >> 2 holds at all of them: "
           f"{', '.join(f'{v} -> {v >> 2}' for v in ids.values())}")
@@ -178,7 +178,7 @@ def same_everywhere():
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     report = {"question": "what happens where a European projected grid stops?",
-              "depth": DEPTH,
+              "level": LEVEL,
               "note": ("LAEA is equal-area globally, so EPSG:3035 does not lose area "
                        "outside Europe; its limits are specification and shape, not area")}
     report["antimeridian"] = antimeridian()

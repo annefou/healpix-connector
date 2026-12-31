@@ -14,12 +14,12 @@ import pytest
 from healpix_connector import traits
 
 FIX = Path(__file__).parent / "data" / "try_request_15160_sample.tsv"
-DEPTH = 10
+LEVEL = 10
 
 
 @pytest.fixture(scope="module")
 def table():
-    return traits.read(FIX, depth=DEPTH, request_id="15160")
+    return traits.read(FIX, level=LEVEL, request_id="15160")
 
 
 def test_an_export_is_mostly_not_traits(table):
@@ -85,7 +85,7 @@ def test_error_risk_is_passed_through_and_not_filtered(table):
 
 
 def test_by_cell_reports_outliers_alongside_the_mean(table):
-    """Both placed measurements fall in one cell at depth 10."""
+    """Both placed measurements fall in one cell at level 10."""
     stats = traits.by_cell(table)
     assert len(stats) == 1
     (cell, s), = stats.items()
@@ -112,9 +112,9 @@ def test_provenance_survives_the_read(table):
         assert rec["reference"], "the per-record citation the licence requires"
 
 
-def test_without_a_depth_nothing_is_placed():
+def test_without_a_level_nothing_is_placed():
     t = traits.read(FIX)
-    assert t.depth is None
+    assert t.level is None
     assert all(r["cell"] is None for r in t.records)
     assert t.unplaced == len(t.records)
     assert t.cells().size == 0
@@ -140,12 +140,12 @@ def test_cells_are_wgs84_nested(table):
 
     rec = next(r for r in table.records if r["cell"] is not None)
     expected = nested.lonlat_to_healpix(
-        np.array([rec["lon"]]), np.array([rec["lat"]]), np.uint8(DEPTH),
+        np.array([rec["lon"]]), np.array([rec["lat"]]), np.uint8(LEVEL),
         ellipsoid="WGS84",
     )
     assert rec["cell"] == int(expected[0])
     sphere = nested.lonlat_to_healpix(
-        np.array([rec["lon"]]), np.array([rec["lat"]]), np.uint8(DEPTH),
+        np.array([rec["lon"]]), np.array([rec["lat"]]), np.uint8(LEVEL),
         ellipsoid="sphere",
     )
     assert int(sphere[0]) != rec["cell"], "WGS84 and sphere must not agree here"

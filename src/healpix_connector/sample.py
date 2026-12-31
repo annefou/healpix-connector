@@ -3,7 +3,7 @@ valid time and uncertainty components.
 
 A value is never returned bare. Every sample states:
 
-- **support**: the depth it was taken at, and whether it was aggregated from a
+- **support**: the level it was taken at, and whether it was aggregated from a
   finer dataset or inherited from a coarser one (and, for a source coarser than
   its cells, the width of the source box, ``support_m``);
 - **valid time**: whether the record's date falls inside the dataset's period
@@ -27,6 +27,7 @@ from functools import cached_property
 
 import numpy as np
 
+from healpix_connector.conventions import _was_depth
 from healpix_connector import __version__
 
 #: Per-variable companions written beside a variable; never the variable sampled.
@@ -34,12 +35,13 @@ COMPANION_SUFFIXES = ("_std", "_min", "_max", "_valid_share")
 COMPANION_VARIABLES = ("crs", "pixel_count", "coverage", "filled_by_fallback")
 
 
+@_was_depth
 @dataclass(frozen=True)
 class Source:
     """A converted dataset: its grid, its period and what its numbers mean."""
 
     dataset: object  # xarray.Dataset
-    depth: int
+    level: int
     variable: str
     title: str
     doi: str | None
@@ -133,7 +135,7 @@ def from_dataset(ds, variable: str | None = None, *, label: str | None = None) -
             period = (_day(time_bounds[0, 0]), _day(time_bounds[-1, 1] - np.timedelta64(1, "s")))
     support_m = a.get("support_m")
     return Source(
-        dataset=ds, depth=int(dggs["refinement_level"]), variable=variable,
+        dataset=ds, level=int(dggs["refinement_level"]), variable=variable,
         title=a.get("title", where), doi=a.get("source_doi"), license=a.get("license"),
         valid_time=a.get("valid_time"), period=tuple(period) if period else None,
         resampling_method=a.get("resampling_method"),
@@ -165,10 +167,11 @@ def _lookup(src: Source, cells: np.ndarray, name: str, steps=None) -> np.ndarray
     return src.lookup(name, cells, steps)
 
 
-def sample_cells(src: Source, cells, depth: int, steps=None) -> dict:
-    """Sample a source at ``cells`` given at ``depth``.
+@_was_depth
+def sample_cells(src: Source, cells, level: int, steps=None) -> dict:
+    """Sample a source at ``cells`` given at ``level``.
 
-    Depths are reconciled explicitly: a coarser source is **inherited** (the
+    Levels are reconciled explicitly: a coarser source is **inherited** (the
     parent's value, no new information), a finer source is **aggregated** (the
     mean of the children present). Both are reported in ``support``.
 
@@ -180,17 +183,17 @@ def sample_cells(src: Source, cells, depth: int, steps=None) -> dict:
     cells = np.asarray(cells, dtype=np.uint64)
     if steps is not None:
         steps = np.broadcast_to(np.asarray(steps, dtype=np.int64), cells.shape)
-    if depth == src.depth:
+    if level == src.level:
         value = src.lookup(src.variable, cells, steps)
         source_std = src.lookup(f"{src.variable}_std", cells, steps)
         how = "direct"
-    elif depth > src.depth:
-        parents = nested.zoom_to(cells, np.uint8(depth), np.uint8(src.depth))
+    elif level > src.level:
+        parents = nested.zoom_to(cells, np.uint8(level), np.uint8(src.level))
         value = src.lookup(src.variable, parents, steps)
         source_std = src.lookup(f"{src.variable}_std", parents, steps)
-        how = f"inherited from depth {src.depth}"
+        how = f"inherited from level {src.level}"
     else:
-        children_per_cell = 4 ** (src.depth - depth)
+        children_per_cell = 4 ** (src.level - level)
         first = cells.astype(np.uint64) * np.uint64(children_per_cell)
         offsets = np.arange(children_per_cell, dtype=np.uint64)
         kids = (first[:, None] + offsets[None, :]).ravel()
@@ -199,8 +202,8 @@ def sample_cells(src: Source, cells, depth: int, steps=None) -> dict:
         with np.errstate(invalid="ignore"):
             value = np.nanmean(vals, axis=1)
             source_std = np.nanstd(vals, axis=1)
-        how = f"aggregated from depth {src.depth}"
-    support = {"depth": int(depth), "how": how, "source_depth": src.depth}
+        how = f"aggregated from level {src.level}"
+    support = {"level": int(level), "how": how, "source_level": src.level}
     if src.support_m is not None:
         support["support_m"] = src.support_m
     return {"value": value, "source_std": source_std, "support": support}
@@ -310,7 +313,8 @@ def time_status(date: str | int | None, src: Source) -> str:
 
 
 # --------------------------------------------------------------- records
-def sample_records(records: list[dict], src: Source, depth: int) -> list[dict]:
+@_was_depth
+def sample_records(records: list[dict], src: Source, level: int) -> list[dict]:
     """Attach a source's values to records that already carry cells.
 
     Records must come from a connector's ``to_cells``: each needs ``cell`` and,
@@ -330,7 +334,7 @@ def sample_records(records: list[dict], src: Source, depth: int) -> list[dict]:
         steps, statuses = None, [time_status(d, src) for d in dates]
 
     own = np.array([r["cell"] for r in records], dtype=np.uint64)
-    at_own = sample_cells(src, own, depth, steps)
+    at_own = sample_cells(src, own, level, steps)
 
     # Every footprint in one lookup, then split back per record.
     fps = [np.asarray(r.get("footprint_cells", [r["cell"]]), dtype=np.uint64) for r in records]
@@ -340,7 +344,7 @@ def sample_records(records: list[dict], src: Source, depth: int) -> list[dict]:
     if multi.size:
         cells = np.concatenate([fps[i] for i in multi])
         fp_steps = None if steps is None else np.repeat(steps[multi], sizes[multi])
-        flat = sample_cells(src, cells, depth, fp_steps)["value"]
+        flat = sample_cells(src, cells, level, fp_steps)["value"]
         for i, chunk in zip(multi, np.split(flat, np.cumsum(sizes[multi])[:-1])):
             fp_values[int(i)] = chunk
 
@@ -369,11 +373,12 @@ def sample_records(records: list[dict], src: Source, depth: int) -> list[dict]:
     return out
 
 
-def provenance(src: Source, depth: int) -> dict:
+@_was_depth
+def provenance(src: Source, level: int) -> dict:
     """What a result must carry to be citable and reproducible."""
     p = {
         "dataset": src.title, "dataset_doi": src.doi, "license": src.license,
-        "source_depth": src.depth, "sampled_at_depth": int(depth),
+        "source_level": src.level, "sampled_at_level": int(level),
         "valid_time": src.valid_time, "period": list(src.period) if src.period else None,
         "resampling_method": src.resampling_method,
         "producer": f"healpix-connector {__version__}",

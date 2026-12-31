@@ -1,6 +1,6 @@
 {
   "question": "what happens where a European projected grid stops?",
-  "depth": 8,
+  "level": 8,
   "note": "LAEA is equal-area globally, so EPSG:3035 does not lose area outside Europe; its limits are specification and shape, not area",
   "antimeridian": {
     "healpix": {
@@ -76,7 +76,7 @@
     }
   },
   "same_everywhere": {
-    "depth": 8,
+    "level": 8,
     "cell_area_km2": 648.581978,
     "cells": {
       "equator_atlantic": 304742,

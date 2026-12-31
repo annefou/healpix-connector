@@ -160,7 +160,7 @@ def test_a_simple_csv_download_is_read_from_its_header(tmp_path):
 
 
 def test_records_from_an_archive_go_straight_to_cells(event_archive):
-    rows = _common.to_cells(dwca.read(event_archive, IBERIA).records, depth=8)
+    rows = _common.to_cells(dwca.read(event_archive, IBERIA).records, level=8)
     assert all(r["footprint_known"] is False for r in rows)  # no uncertainty in the archive
 
 

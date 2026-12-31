@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from healpix_connector.conventions import _was_depth
 from healpix_connector import __version__
 from healpix_connector.cells import assign_cells, footprint_cells
 from healpix_connector.region import Region
@@ -99,20 +100,21 @@ def missing_core_fields(record: dict) -> list[str]:
     return [f for f in CORE_FIELDS if f not in record]
 
 
-def to_cells(records: list[dict], depth: int, *, footprints: bool = True) -> list[dict]:
+@_was_depth
+def to_cells(records: list[dict], level: int, *, footprints: bool = True) -> list[dict]:
     """Add each record's cell and, optionally, the cells its uncertainty disc covers."""
     if not records:
         return []
     lon = np.array([r["decimalLongitude"] for r in records], dtype=float)
     lat = np.array([r["decimalLatitude"] for r in records], dtype=float)
-    cells = assign_cells(lon, lat, depth)
+    cells = assign_cells(lon, lat, level)
     out = []
     for r, c in zip(records, cells):
-        row = {**r, "depth": depth, "cell": int(c)}
+        row = {**r, "level": level, "cell": int(c)}
         if footprints:
             unc = r.get("coordinateUncertaintyInMeters")
             fp, known = footprint_cells(r["decimalLongitude"], r["decimalLatitude"],
-                                        None if unc is None else float(unc), depth)
+                                        None if unc is None else float(unc), level)
             row.update(footprint_cells=[int(x) for x in fp], footprint_known=known)
         out.append(row)
     return out

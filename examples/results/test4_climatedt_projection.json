@@ -1,6 +1,6 @@
 {
   "nside": 256,
-  "source_depth": 7,
+  "source_level": 7,
   "source": {
     "name": "Climate DT (DestinE)",
     "model": "IFS-NEMO",
@@ -9,10 +9,10 @@
     "type": "fc",
     "resolution": "standard",
     "access": "Polytope polytope.lumi.apps.dte.destination-earth.eu, collection destination-earth",
-    "grid": "HEALPix depth 7 (nside 128), NESTED, on a sphere",
+    "grid": "HEALPix level 7 (nside 128), NESTED, on a sphere",
     "converter": "healpix-convert ClimateDTConverter"
   },
-  "sampling": "inherited from depth 7",
+  "sampling": "inherited from level 7",
   "periods": {
     "2020-2029": {
       "bio1": 16.3,

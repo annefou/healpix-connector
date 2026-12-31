@@ -1,8 +1,8 @@
 """Species occurrence cubes: how many records per taxon, year and cell.
 
-A cube is stored once, at depth 29 by default, where a cell is about 1.2 cm wide.
+A cube is stored once, at level 29 by default, where a cell is about 1.2 cm wide.
 Every other grid is computed from it on request: coarser HEALPix cells with
-:meth:`Cube.at_depth`, the EEA reference grid or any other square grid with
+:meth:`Cube.at_level`, the EEA reference grid or any other square grid with
 :meth:`Cube.on_grid`. A stored position is then within about 1 cm of the published
 one, so the conversion adds no visible error. Storing coarser cells makes the
 cube smaller and the conversion worse: at 6.4 km cells, a quarter of the counts
@@ -53,15 +53,17 @@ from healpix_connector.cells import assign_cells, disc_cells, distance_to_cells_
 from healpix_connector.conventions import (
     ELLIPSOID,
     INVERSE_FLATTENING,
-    MAX_DEPTH,
+    MAX_LEVEL,
     SEMI_MAJOR_AXIS_M,
     cell_area_m2,
+    _warn_depth,
+    _was_depth,
 )
 from healpix_connector.reporting import ReportingGrid, _to_projected
 from healpix_connector.sample import date_interval
 
 #: Refuse a range that would list more cells than this: a 300 km uncertainty
-#: covers about 7,000 cells at depth 10 and 100,000 at depth 12.
+#: covers about 7,000 cells at level 10 and 100,000 at level 12.
 MAX_FOOTPRINT_CELLS = 5_000_000
 
 _COUNTS = ["n", "n_certain", "n_possible", "n_unknown"]
@@ -142,6 +144,7 @@ def _uncertainty(record) -> float:
     return value if math.isfinite(value) and value > 0 else math.nan
 
 
+@_was_depth
 @dataclass(frozen=True)
 class Cube:
     """Occurrence counts per taxon, year and cell. Build one with :func:`build`.
@@ -153,7 +156,7 @@ class Cube:
     counts the records that are not in the cube, by reason.
     """
 
-    depth: int
+    level: int
     table: "object" = field(repr=False)  # a pandas DataFrame
     taxa: dict = field(repr=False)
     left_out: dict
@@ -195,14 +198,14 @@ class Cube:
         present = set(table["taxon_id"])
         about = {**self.provenance.get("cube", {}), "record_types": {k: n for k, n in have.items() if k in kept},
                  "records_kept": int(table["n"].sum()), "left_out": left_out}
-        return Cube(self.depth, table, {k: v for k, v in self.taxa.items() if k in present}, left_out,
+        return Cube(self.level, table, {k: v for k, v in self.taxa.items() if k in present}, left_out,
                     {**self.provenance, "cube": about})
 
     def _positions(self) -> tuple[np.ndarray, np.ndarray]:
         from healpix_geo import nested
 
         lon, lat = nested.healpix_to_lonlat(self.table["cell"].to_numpy(dtype=np.uint64),
-                                            np.uint8(self.depth), ellipsoid=ELLIPSOID)
+                                            np.uint8(self.level), ellipsoid=ELLIPSOID)
         # the library gives 0 to 360; files and maps expect -180 to 180
         return (np.asarray(lon) + 180.0) % 360.0 - 180.0, np.asarray(lat)
 
@@ -245,21 +248,22 @@ class Cube:
         out["n_group"] = out.groupby(["year", name])["n"].transform("sum")
         return out if footprints is not None else out.drop(columns=["n_certain", "n_possible"])
 
-    def at_depth(self, depth: int, *, uncertainty: bool = True):
-        """The counts on HEALPix cells at ``depth``, as a DataFrame.
+    @_was_depth
+    def at_level(self, level: int, *, uncertainty: bool = True):
+        """The counts on HEALPix cells at ``level``, as a DataFrame.
 
         ``n`` is the exact sum of the stored cells, since a parent is a bit shift
         away. ``uncertainty=False`` leaves out ``n_certain`` and ``n_possible``.
         With them, a row can have ``n`` = 0: nothing is published in that cell, but
         a record may belong there.
         """
-        if not 0 <= depth <= self.depth:
-            raise ValueError(f"depth must be between 0 and the stored {self.depth}, got {depth}: "
+        if not 0 <= level <= self.level:
+            raise ValueError(f"level must be between 0 and the stored {self.level}, got {level}: "
                              "a stored cell does not say which of its children held the record")
-        own = self.table["cell"].to_numpy(dtype=np.uint64) >> np.uint64(2 * (self.depth - depth))
+        own = self.table["cell"].to_numpy(dtype=np.uint64) >> np.uint64(2 * (self.level - level))
         footprints = None
         if uncertainty:
-            self._check_footprints(cell_area_m2(depth))
+            self._check_footprints(cell_area_m2(level))
             lon, lat = self._positions()
             r = self.table["uncertainty_m"].to_numpy(dtype=float)
             stored = self.table["cell"].to_numpy()
@@ -267,10 +271,15 @@ class Cube:
             for i in np.flatnonzero(np.isfinite(r)):
                 key = (stored[i], r[i])  # several taxa often share one place and radius
                 if key not in drawn:
-                    cells = disc_cells(lon[i], lat[i], r[i], depth)
+                    cells = disc_cells(lon[i], lat[i], r[i], level)
                     drawn[key] = cells if own[i] in cells else np.append(cells, own[i])
                 footprints.append((i, drawn[key], drawn[key].size == 1))
         return self._counts(own, footprints, "cell")
+
+    def at_depth(self, level: int, **kwargs):
+        """Old name of :meth:`at_level`."""
+        _warn_depth("at_depth", "at_level")
+        return self.at_level(level, **kwargs)
 
     def in_site(self, site, *, uncertainty: bool = True):
         """The counts inside one :class:`~healpix_connector.sites.Site`, as a DataFrame.
@@ -284,8 +293,8 @@ class Cube:
         - ``n_unknown``: the records of ``n`` that state no uncertainty.
 
         ``n_certain <= n <= n_possible``, up to the cells on the boundary, which get
-        smaller with ``site.depth``: choose cells well below the uncertainties that
-        matter (at depth 20 they are about 6 m wide). A small site inside large circles has a wide
+        smaller with ``site.level``: choose cells well below the uncertainties that
+        matter (at level 20 they are about 6 m wide). A small site inside large circles has a wide
         range, and that is the answer: the records cannot say.
 
         Records are counted only if they are in the cube. Read a wider area than the
@@ -293,17 +302,17 @@ class Cube:
         """
         import pandas as pd
 
-        if site.depth > self.depth:
-            raise ValueError(f"the site is at depth {site.depth}, finer than the stored {self.depth}")
+        if site.level > self.level:
+            raise ValueError(f"the site is at level {site.level}, finer than the stored {self.level}")
         t = self.table
-        own = t["cell"].to_numpy(dtype=np.uint64) >> np.uint64(2 * (self.depth - site.depth))
+        own = t["cell"].to_numpy(dtype=np.uint64) >> np.uint64(2 * (self.level - site.level))
         inside = np.isin(own, site.centre)
         n = t["n"].to_numpy()
         r = t["uncertainty_m"].to_numpy(dtype=float)
         unknown = ~np.isfinite(r)
         certain, possible = np.zeros(len(t), dtype=bool), inside.copy()
         if uncertainty and len(t):
-            area = cell_area_m2(site.depth)
+            area = cell_area_m2(site.level)
             lon, lat = self._positions()
             # a circle larger than the site cannot be inside it, so it is never drawn
             fits = inside & ~unknown & (np.pi * np.nan_to_num(r) ** 2 <= site.interior.size * area)
@@ -311,13 +320,13 @@ class Cube:
             for i in np.flatnonzero(fits):
                 key = (stored[i], r[i])
                 if key not in drawn:
-                    drawn[key] = bool(np.isin(disc_cells(lon[i], lat[i], r[i], site.depth), site.interior).all())
+                    drawn[key] = bool(np.isin(disc_cells(lon[i], lat[i], r[i], site.level), site.interior).all())
                 certain[i] = drawn[key]
             # from outside, a circle touches the site if it reaches a cell of its edge
             edge = np.setdiff1d(site.cell_ids, site.interior)
             away = np.flatnonzero(~inside & ~unknown)
             if edge.size and away.size:
-                gap = distance_to_cells_m(lon[away], lat[away], edge, site.depth)
+                gap = distance_to_cells_m(lon[away], lat[away], edge, site.level)
                 possible[away] = gap <= r[away] + np.sqrt(area)  # a cell's corner is up to about one width away
         out = pd.DataFrame({"taxon_id": t["taxon_id"], "year": t["year"], "n": n * inside,
                             "n_certain": n * certain, "n_possible": n * possible, "n_unknown": n * (inside & unknown)})
@@ -433,7 +442,8 @@ def overlaps(records, *, decimals: int = 2):
     return out.sort_values(["shared", "dataset_id", "other_id"], ascending=[False, True, True], ignore_index=True)
 
 
-def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = None,
+@_was_depth
+def build(records, *, level: int = MAX_LEVEL, max_uncertainty_m: float | None = None,
           without_datasets=(), provenance: dict | None = None) -> Cube:
     """A :class:`Cube` from the records of one repository.
 
@@ -450,8 +460,8 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
     """
     import pandas as pd
 
-    if not 0 <= depth <= MAX_DEPTH:
-        raise ValueError(f"depth must be between 0 and {MAX_DEPTH}, got {depth}")
+    if not 0 <= level <= MAX_LEVEL:
+        raise ValueError(f"level must be between 0 and {MAX_LEVEL}, got {level}")
     records = list(records)
     origins = {(r.get("source"), r.get("taxonomy"), r.get("taxonomy_key")) for r in records}
     if len(origins) > 1:
@@ -500,17 +510,17 @@ def build(records, *, depth: int = MAX_DEPTH, max_uncertainty_m: float | None = 
         rows.append((taxon, year, float(lon), float(lat), unc, types[basis]))
 
     t = pd.DataFrame(rows, columns=["taxon_id", "year", "lon", "lat", "uncertainty_m", "record_type"])
-    t["cell"] = (assign_cells(t["lon"], t["lat"], depth) if rows else np.zeros(0)).astype(np.uint64)
+    t["cell"] = (assign_cells(t["lon"], t["lat"], level) if rows else np.zeros(0)).astype(np.uint64)
     table = (t.groupby(["taxon_id", "year", "cell", "uncertainty_m", "record_type"], dropna=False, sort=True)
              .size().rename("n").reset_index())
     source, taxonomy, key = next(iter(origins), (None, None, None))
     kinds = Counter(row[5] for row in rows)
-    return Cube(int(depth), table, taxa, dict(left_out), {
+    return Cube(int(level), table, taxa, dict(left_out), {
         **(provenance or {}),
         "cube": {
             "producer": f"healpix-connector {__version__}",
             "repository": source, "taxonomy": taxonomy, "taxonomy_key": key,
-            "depth": int(depth), "ellipsoid": ELLIPSOID, "indexing_scheme": "nested",
+            "level": int(level), "ellipsoid": ELLIPSOID, "indexing_scheme": "nested",
             "time": "year of eventDate, else the record's year",
             "max_uncertainty_m": max_uncertainty_m, "without_datasets": sorted(unwanted),
             "records_read": len(records), "records_kept": len(rows),

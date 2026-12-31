@@ -1,6 +1,6 @@
 {
   "nside": 256,
-  "depth": 8,
+  "level": 8,
   "per_variable": {
     "bio1": {
       "cells": 1849,

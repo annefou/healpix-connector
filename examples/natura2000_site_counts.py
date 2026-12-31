@@ -36,7 +36,7 @@ from healpix_connector.reporting import ReportingGrid, _to_lonlat, _to_projected
 SITE = "DE8221341"
 BOUNDARY = f"https://dataspace.bmdproject.eu/sites/{SITE}/geojson"
 BOX = (9.0852, 47.7306, 9.3024, 47.8467)
-DEPTH = 20  # cells of about 6 m: at 25 m, the edge cells already hide 4 in 10 certain records
+LEVEL = 20  # cells of about 6 m: at 25 m, the edge cells already hide 4 in 10 certain records
 # annexes II and IV of the Habitats Directive, animals and plants one may expect in the region
 PROTECTED = ["Bombina variegata", "Triturus cristatus", "Castor fiber", "Lacerta agilis", "Hyla arborea",
              "Myotis myotis", "Lucanus cervus", "Liparis loeselii", "Cypripedium calceolus", "Phengaris nausithous"]
@@ -60,7 +60,7 @@ def squares_touched(site, size_m):
     from healpix_geo import nested
 
     grid = ReportingGrid.eea(size_m, BOX)
-    lon, lat = nested.healpix_to_lonlat(site.cell_ids, np.uint8(site.depth), ellipsoid="WGS84")
+    lon, lat = nested.healpix_to_lonlat(site.cell_ids, np.uint8(site.level), ellipsoid="WGS84")
     touched = np.unique(grid.index_of_projected(*_to_projected(grid.crs, np.asarray(lon), np.asarray(lat))))
     return grid, touched[touched >= 0]
 
@@ -120,7 +120,7 @@ def main(keep=None):
             pathlib.Path(keep).write_bytes(pickle.dumps(records))
     boundary = requests.get(BOUNDARY, timeout=60, headers={"User-Agent": "healpix-connector"})
     boundary.raise_for_status()
-    site = sites.from_geojson(boundary.json(), DEPTH)[0]
+    site = sites.from_geojson(boundary.json(), LEVEL)[0]
     c = cube.build(records)
     t = c.in_site(site)
     counts = ["n", "n_certain", "n_possible", "n_unknown"]
@@ -130,7 +130,7 @@ def main(keep=None):
         if len(rows):
             protected[name] = {k: int(v) for k, v in rows[counts].sum().items()}
     out = {
-        "site": {"id": site.site_id, "name": site.name, "area_km2": round(site.area_km2, 3), "depth": DEPTH,
+        "site": {"id": site.site_id, "name": site.name, "area_km2": round(site.area_km2, 3), "level": LEVEL,
                  "boundary": BOUNDARY},
         "records_read": len(records), "retrieved": read_on, "years": [1980, 2026],
         "in_the_site": {k: int(v) for k, v in t[counts].sum().items()},

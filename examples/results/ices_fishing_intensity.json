@@ -95,7 +95,7 @@
   ],
   "ecoregions_that_move": [],
   "ecoregion_agreement": {
-    "depth": 11,
+    "level": 11,
     "c_squares": 34038,
     "assigned_by_us": 33682,
     "unassigned_by_us": 356,
@@ -115,7 +115,7 @@
     "disagreeing_cells_on_a_boundary": 43
   },
   "rectangle_delivery": {
-    "depth": 11,
+    "level": 11,
     "cells": 68586,
     "cell_area_km2": 10.134,
     "rectangles": 441,
@@ -124,7 +124,7 @@
     "density_max": 4.495994
   },
   "gear_composition": {
-    "depth": 11,
+    "level": 11,
     "cells": 19749,
     "gears": [
       "bottom otter trawls",

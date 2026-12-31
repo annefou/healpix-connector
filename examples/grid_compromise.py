@@ -29,7 +29,7 @@ from pyproj import Transformer
 from healpix_connector.conventions import cell_area_m2
 from healpix_connector.sources import chelsa
 
-POINTS, DEPTH, SEED = 4_000_000, 13, 1
+POINTS, LEVEL, SEED = 4_000_000, 13, 1
 EUROPE = (-25.0, 34.0, 45.0, 72.0)
 
 
@@ -61,15 +61,15 @@ class Layer:
         return self.values(mixed, np.any([v == self.nodata for v in q], axis=0))
 
 
-def centres(cells, depth):
-    lon, lat = nested.healpix_to_lonlat(cells.astype(np.uint64), np.uint8(depth), ellipsoid="WGS84")
+def centres(cells, level):
+    lon, lat = nested.healpix_to_lonlat(cells.astype(np.uint64), np.uint8(level), ellipsoid="WGS84")
     return (np.asarray(lon) + 180) % 360 - 180, np.asarray(lat)
 
 
-def healpix(depth):
+def healpix(level):
     """Position -> centre of its cell."""
     return lambda lon, lat: centres(
-        np.asarray(nested.lonlat_to_healpix(lon, lat, np.uint8(depth), ellipsoid="WGS84")), depth)
+        np.asarray(nested.lonlat_to_healpix(lon, lat, np.uint8(level), ellipsoid="WGS84")), level)
 
 
 def squares(crs, size_m):
@@ -120,14 +120,14 @@ def main(path=None):
     keep = (lat > -60) & (lat < 83.9)
     lon, lat = lon[keep], lat[keep]
     truth = layer.pixel(lon, lat)
-    size = math.sqrt(cell_area_m2(DEPTH))
-    world = {f"healpix_{d}": healpix(d) for d in (DEPTH, DEPTH + 1, DEPTH - 1)}
+    size = math.sqrt(cell_area_m2(LEVEL))
+    world = {f"healpix_{d}": healpix(d) for d in (LEVEL, LEVEL + 1, LEVEL - 1)}
     world["global_equal_area_6933"] = squares(6933, size)
     regions = {"world_60S_84N": (np.ones(lon.size, dtype=bool), world), "north_of_55N": (lat > 55, world),
                "europe": ((lon > EUROPE[0]) & (lat > EUROPE[1]) & (lon < EUROPE[2]) & (lat < EUROPE[3]),
                           {**world, "eea_3035": squares(3035, size)})}
     out = {"layer": chelsa.BIO[1][2], "url": chelsa.url(1), "stored_step_degC": layer.scale,
-           "cell_area_km2": round(cell_area_m2(DEPTH) / 1e6, 3),
+           "cell_area_km2": round(cell_area_m2(LEVEL) / 1e6, 3),
            "difference_from_chelsa": {n: differences(layer, lon[m], lat[m], truth[m], g) for n, (m, g) in regions.items()},
            "averages": averages(layer)}
     target = pathlib.Path(__file__).parent / "results" / "grid_compromise.json"

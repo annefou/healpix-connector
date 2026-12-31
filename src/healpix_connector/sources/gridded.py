@@ -1,7 +1,7 @@
 """A coarse regular grid sampled onto HEALPix cells.
 
 When the source grid box is comparable to or larger than the target cell
-(ERA5's 0.25 degrees against a depth-8 cell, say), binning is meaningless: a
+(ERA5's 0.25 degrees against a level-8 cell, say), binning is meaningless: a
 cell contains no source pixels at all. The honest operation is to take the
 value of the source box containing the cell's centre and to declare the
 support as *the source box*, not the cell. ``support_m`` says so, and callers
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from healpix_connector.binning import pixel_size_m
-from healpix_connector.conventions import ELLIPSOID, cell_size_m
+from healpix_connector.conventions import ELLIPSOID, cell_size_m, _was_depth
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,8 @@ class CoarseSample:
     cell_width_m: float
     method: str
 
-    def to_dataset(self, depth: int, name: str, *, units: str, long_name: str | None = None,
+    @_was_depth
+    def to_dataset(self, level: int, name: str, *, units: str, long_name: str | None = None,
                    title: str | None = None, source_doi: str | None = None, license: str | None = None,
                    period: tuple[str, str] | None = None, valid_time: str | None = None):
         """This sample as a DGGS dataset, ready for ``sample.from_dataset``.
@@ -39,7 +40,7 @@ class CoarseSample:
         from healpix_connector import __version__
         from healpix_connector.dggs_zarr import cell_dataset
 
-        attrs = {"title": title or f"{name} on HEALPix depth {depth}", "support_m": float(self.support_m),
+        attrs = {"title": title or f"{name} on HEALPix level {level}", "support_m": float(self.support_m),
                  "resampling_method": self.method, "producer": f"healpix-connector {__version__}"}
         if source_doi:
             attrs["source_doi"] = source_doi
@@ -50,11 +51,12 @@ class CoarseSample:
         if valid_time:
             attrs["valid_time"] = valid_time
         var_attrs = {"units": units, **({"long_name": long_name} if long_name else {})}
-        return cell_dataset(self.cell_ids, depth, {name: (self.value, var_attrs)}, attrs)
+        return cell_dataset(self.cell_ids, level, {name: (self.value, var_attrs)}, attrs)
 
 
+@_was_depth
 def sample_cells_from_grid(values: np.ndarray, lon: np.ndarray, lat: np.ndarray,
-                           cell_ids: np.ndarray, depth: int, res_deg: float) -> CoarseSample:
+                           cell_ids: np.ndarray, level: int, res_deg: float) -> CoarseSample:
     """Value of the source box containing each cell's centre.
 
     ``values`` has shape (len(lat), len(lon)) on a regular lon/lat grid.
@@ -65,7 +67,7 @@ def sample_cells_from_grid(values: np.ndarray, lon: np.ndarray, lat: np.ndarray,
     if values.shape != (lat.size, lon.size):
         raise ValueError(f"values shape {values.shape} != (lat, lon) {(lat.size, lon.size)}")
     cell_ids = np.asarray(cell_ids, dtype=np.uint64)
-    clon, clat = nested.healpix_to_lonlat(cell_ids, np.uint8(depth), ellipsoid=ELLIPSOID)
+    clon, clat = nested.healpix_to_lonlat(cell_ids, np.uint8(level), ellipsoid=ELLIPSOID)
     clon = np.where(clon > 180, clon - 360, clon)
     # Every cell centre must fall inside a source box: the nearest-point lookup below would otherwise return
     # the edge value for a cell outside the grid (or for a grid in 0-360 longitudes and a cell west of 0).
@@ -79,7 +81,7 @@ def sample_cells_from_grid(values: np.ndarray, lon: np.ndarray, lat: np.ndarray,
     i = np.abs(lat[:, None] - clat[None, :]).argmin(axis=0)
     j = np.abs(lon[:, None] - clon[None, :]).argmin(axis=0)
     support = pixel_size_m(res_deg, float(np.mean(lat)))
-    width = cell_size_m(depth)
+    width = cell_size_m(level)
     return CoarseSample(
         cell_ids=cell_ids, value=values[i, j], support_m=support, cell_width_m=width,
         method=(f"value of the source grid box containing the cell centre; support is the "

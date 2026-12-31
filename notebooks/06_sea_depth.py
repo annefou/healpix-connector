@@ -56,7 +56,7 @@ SEA_DEPTH = "https://data.grid4earth.eu/converted/gebco-2024/p2026-12-01/gebco-2
 # %%
 LEVEL = 10
 cube = cube_files.read(CUBE).select(without="MachineObservation")
-counts = cube.at_depth(LEVEL, uncertainty=False)
+counts = cube.at_level(LEVEL, uncertainty=False)
 print(f"{counts['n'].sum():,} records in {counts['cell'].nunique():,} cells")
 
 # %% [markdown]
@@ -198,7 +198,7 @@ plt.show()
 # can be counted again on them. At level 12, cells are about 1.6 km wide:
 
 # %%
-fine = cube.at_depth(12, uncertainty=False)
+fine = cube.at_level(12, uncertainty=False)
 fine["depth_m"] = sea_depth(fine["cell"], 12)
 print(f"{fine.loc[fine['depth_m'].notna(), 'n'].sum() / fine['n'].sum():.1%} of the records are in a cell with sea in it")
 fine = fine[fine["depth_m"].notna()]

@@ -1,12 +1,12 @@
 """Climate DT generation 2 monthly means (stream ``clmn``) as a source of cell values.
 
 Generation 2 of the Climate DT (DestinE) publishes monthly means beside the hourly
-``clte`` stream, at both resolutions: ``high`` = HEALPix depth 10 (nside 1024, ~6.4 km)
-and ``standard`` = depth 7 (nside 128, ~51 km), NESTED, **on a sphere**; historical
+``clte`` stream, at both resolutions: ``high`` = HEALPix level 10 (nside 1024, ~6.4 km)
+and ``standard`` = level 7 (nside 128, ~51 km), NESTED, **on a sphere**; historical
 1990-2014 (activity ``baseline``, experiment ``hist``) and SSP3-7.0 2015-2049
 (activity ``projections``). Measured 2026-10-23 with IFS-FESOM (LUMI) and IFS-NEMO
 (MareNostrum 5). healpix-convert's settings still describe generation 1 (``clte``,
-depth 7, 2020-2039), which is why this source builds its own request.
+level 7, 2020-2039), which is why this source builds its own request.
 
 What the monthly stream holds and what it does not (2026-10-23): ``avg_2t``
 (228004), ``avg_tprate`` (235055), ``avg_2d`` (235168) and the radiation fluxes;
@@ -33,6 +33,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+
+from healpix_connector.conventions import _was_depth
 
 METHODS = ("bilinear_conservative", "nearest")
 #: Facts about the external service (endpoints, years, parameter ids, transfer size) live in
@@ -65,13 +67,14 @@ def request(year: int, param: str, months, *, model: str, resolution: str = "hig
             "month": "/".join(str(m) for m in months)}
 
 
-def check_message(meta: dict, *, param: str, year: int, depth: int, service: dict | None = None) -> int:
+@_was_depth
+def check_message(meta: dict, *, param: str, year: int, level: int, service: dict | None = None) -> int:
     """Validate one GRIB message's metadata; return its month. Raises on any mismatch."""
     service = service or load_service()
     want = service["params"][param]["id"]
     if str(meta["paramId"]) != want:
         raise ValueError(f"asked for {param} ({want}), got {meta.get('shortName')} ({meta['paramId']})")
-    if meta["gridType"] != "healpix" or int(meta["Nside"]) != 2 ** depth or meta["orderingConvention"] != "nested":
+    if meta["gridType"] != "healpix" or int(meta["Nside"]) != 2 ** level or meta["orderingConvention"] != "nested":
         raise ValueError(f"unexpected grid {meta['gridType']} Nside {meta['Nside']} {meta['orderingConvention']}")
     date = int(meta["dataDate"])
     if date // 10000 != year:
@@ -88,6 +91,7 @@ def to_monthly_units(param: str, values: np.ndarray, year: int, month: int,
     return values * 86400.0 * calendar.monthrange(year, month)[1], "mm month-1"
 
 
+@_was_depth
 @dataclass(frozen=True)
 class YearOfMonths:
     """Twelve monthly means of each parameter for one year, on WGS84 cells."""
@@ -98,7 +102,7 @@ class YearOfMonths:
     units: dict
     valid_share: dict     # param -> (12, n): share of each cell covered by source samples
     method: str
-    depth: int
+    level: int
     requests: list
 
     def to_dataset(self):
@@ -116,9 +120,9 @@ class YearOfMonths:
             variables[f"{p}_valid_share"] = (self.valid_share[p], {
                 "long_name": f"share of the cell covered by source samples ({p})", "units": "1"})
         r = self.requests[0] if self.requests else {}
-        return cell_dataset(self.cell_ids, self.depth, variables, {
+        return cell_dataset(self.cell_ids, self.level, variables, {
             "title": f"Climate DT {r.get('model', '')} {r.get('experiment', '')} monthly means "
-                     f"(stream clmn) on HEALPix depth {self.depth}",
+                     f"(stream clmn) on HEALPix level {self.level}",
             "source": "Climate DT (DestinE), generation 2",
             "valid_time": "monthly mean",
             "resampling_method": f"{self.method} (sphere -> WGS84, healpix-resample)",
@@ -130,7 +134,7 @@ class YearOfMonths:
 class MonthlyStreamSampler:
     """Monthly means of Climate DT generation 2 over fixed WGS84 cells, one year at a time.
 
-    ``cell_ids`` are WGS84 NESTED cells at the stream's depth (10 for ``high``).
+    ``cell_ids`` are WGS84 NESTED cells at the stream's level (10 for ``high``).
     The source samples used are the spherical cells covering those cells plus a
     one-cell ring, so the resampler sees every neighbour it needs.
     """
@@ -148,21 +152,21 @@ class MonthlyStreamSampler:
         unknown = [p for p in params if p not in self.service["params"]]
         if unknown:
             raise ValueError(f"not in the monthly stream as measured {self.service['measured']}: {unknown}")
-        self.depth = self.service["resolutions"][resolution]
+        self.level = self.service["resolutions"][resolution]
         self.cell_ids = np.sort(np.asarray(cell_ids, dtype=np.uint64))
         self.params, self.model, self.resolution, self.method = list(params), model, resolution, method
         self.local_dir, self.retries = Path(local_dir), retries
-        clon, clat = hn.healpix_to_lonlat(self.cell_ids, self.depth, ellipsoid="WGS84")
-        seed = np.asarray(hn.lonlat_to_healpix(np.asarray(clon), np.asarray(clat), np.uint8(self.depth),
+        clon, clat = hn.healpix_to_lonlat(self.cell_ids, self.level, ellipsoid="WGS84")
+        seed = np.asarray(hn.lonlat_to_healpix(np.asarray(clon), np.asarray(clat), np.uint8(self.level),
                                                ellipsoid="sphere"), np.uint64)
-        ring = np.asarray(hn.kth_neighbourhood(seed, self.depth, 2), np.uint64).ravel()
-        self.src = np.unique(ring[ring < np.uint64(12 * 4 ** self.depth)])
-        slon, slat = hn.healpix_to_lonlat(self.src, self.depth, ellipsoid="sphere")
+        ring = np.asarray(hn.kth_neighbourhood(seed, self.level, 2), np.uint64).ravel()
+        self.src = np.unique(ring[ring < np.uint64(12 * 4 ** self.level)])
+        slon, slat = hn.healpix_to_lonlat(self.src, self.level, ellipsoid="sphere")
         if method == "bilinear_conservative":
             from healpix_connector.resampling import BilinearConservative
-            self._op = BilinearConservative(slon, slat, self.cell_ids, self.depth)
+            self._op = BilinearConservative(slon, slat, self.cell_ids, self.level)
         else:
-            idx = np.asarray(hn.lonlat_to_healpix(np.asarray(clon), np.asarray(clat), np.uint8(self.depth),
+            idx = np.asarray(hn.lonlat_to_healpix(np.asarray(clon), np.asarray(clat), np.uint8(self.level),
                                                   ellipsoid="sphere"), np.uint64)
             self._nearest = np.searchsorted(self.src, idx)
 
@@ -206,7 +210,7 @@ class MonthlyStreamSampler:
                     while (h := eccodes.codes_grib_new_from_file(f)) is not None:
                         meta = {key: eccodes.codes_get(h, key) for key in
                                 ("paramId", "shortName", "gridType", "Nside", "orderingConvention", "dataDate")}
-                        month = check_message(meta, param=p, year=year, depth=self.depth, service=self.service)
+                        month = check_message(meta, param=p, year=year, level=self.level, service=self.service)
                         field = eccodes.codes_get_values(h)[self.src.astype(np.int64)]
                         eccodes.codes_release(h)
                         field, units[p] = to_monthly_units(p, field, year, month, self.service)
@@ -216,4 +220,4 @@ class MonthlyStreamSampler:
         missing = [(p, m) for p in self.params for m in range(1, 13) if (p, m) not in seen]
         if missing:
             raise RuntimeError(f"{year}: months missing from the stream: {missing}")
-        return YearOfMonths(year, self.cell_ids, values, units, share, self.method, self.depth, reqs)
+        return YearOfMonths(year, self.cell_ids, values, units, share, self.method, self.level, reqs)

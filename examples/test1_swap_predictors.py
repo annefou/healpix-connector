@@ -1,7 +1,7 @@
 """Test 1: rebuild a published study's covariates as declared-support cell means.
 
 sdm-hotspot-spatial-effort samples CHELSA at each HEALPix cell's centre (one
-~1 km pixel per cell, ~650 km2 at depth 8). This script writes the same file in
+~1 km pixel per cell, ~650 km2 at level 8). This script writes the same file in
 the same format, with the same cells and the same source data, but with each
 value replaced by the area-weighted mean over the whole cell, as produced by
 healpix-connector. Nothing else about the study changes, so any difference in
@@ -30,19 +30,19 @@ OFFSET = {1: -273.15, 4: 0.0, 5: -273.15, 6: -273.15, 12: 0.0, 15: 0.0}
 
 
 def main(repo: Path, nside: int = 256):
-    depth = int(np.log2(nside))
+    level = int(np.log2(nside))
     src = repo / "data/clean/predictors_cells.nc"
     out = repo / "data/clean/predictors_cells_cellmean.nc"
     theirs = xr.open_dataset(src, group=f"nside_{nside}")
     cells = theirs["cell"].values.astype(np.uint64)
     bio_vars = [v for v in theirs.data_vars]
-    print(f"{src.name}: {len(cells)} cells at nside {nside} (depth {depth}), vars {bio_vars}")
+    print(f"{src.name}: {len(cells)} cells at nside {nside} (level {level}), vars {bio_vars}")
 
     data, report = {}, {}
     for v in bio_vars:
         n = int(v.replace("bio", ""))
         win = read_window(chelsa.url(n), IBERIA, pad_deg=PAD_DEG)
-        stats = bin_to_cells(win.values, win.lon, win.lat, depth, win.res_deg)
+        stats = bin_to_cells(win.values, win.lon, win.lat, level, win.res_deg)
         pos = np.searchsorted(stats.cell_ids, cells)
         pos = np.clip(pos, 0, stats.cell_ids.size - 1)
         hit = stats.cell_ids[pos] == cells
@@ -70,7 +70,7 @@ def main(repo: Path, nside: int = 256):
         coords={"cell": ("cell", cells.astype(np.int64)),
                 "lon": ("cell", theirs["lon"].values), "lat": ("cell", theirs["lat"].values)},
         attrs={**theirs.attrs, "source": "CHELSA v2.1 via healpix-connector (area-weighted cell means)",
-               "sampling": "area-weighted mean over the whole cell", "support_depth": depth},
+               "sampling": "area-weighted mean over the whole cell", "support_level": level},
     )
     if out.exists():
         out.unlink()
@@ -78,7 +78,7 @@ def main(repo: Path, nside: int = 256):
                  encoding={v: {"zlib": True, "complevel": 4} for v in bio_vars})
     print(f"wrote {out}")
     Path(__file__).parent.joinpath("results/test1_covariate_difference.json").write_text(
-        json.dumps({"nside": nside, "depth": depth, "per_variable": report}, indent=2))
+        json.dumps({"nside": nside, "level": level, "per_variable": report}, indent=2))
 
 
 if __name__ == "__main__":

@@ -10,11 +10,11 @@ from both, so the mean is over the valid samples only, and the valid share is
 reported per cell.
 
 Why this one: when source and target cells are about the same size (Climate DT at
-depth 7 or 10 onto WGS84 cells of the same depth, a 0.05 deg grid onto depth 10),
+level 7 or 10 onto WGS84 cells of the same level, a 0.05 deg grid onto level 10),
 binning by sample centre (``ConservativeResampler``, ``GroupByResampler``) leaves
 some cells with two samples and others with none, and ``nearest`` copies one
 sample. PSF is a deconvolution and rings below zero on non-negative fields. Tested
-against an exact polygon overlap (2026-10-23, Anatolia, depth 10): mean absolute
+against an exact polygon overlap (2026-10-23, Anatolia, level 10): mean absolute
 difference 0.07 degC for Climate DT 2 m temperature (sphere -> WGS84), 0.09 degC and
 0.05 mm for WorldClim bio9 and bio14, regional means preserved, every cell filled;
 taking the Climate DT value of the cell with the same id instead (no correction)
@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from healpix_connector.conventions import ELLIPSOID
+from healpix_connector.conventions import ELLIPSOID, _was_depth
 
 
 def take_by_cell(values, have, want) -> np.ndarray:
@@ -51,6 +51,7 @@ def take_by_cell(values, have, want) -> np.ndarray:
     return out
 
 
+@_was_depth
 class BilinearConservative:
     """Operator from fixed source samples (geodetic lon/lat) onto fixed WGS84 cells.
 
@@ -60,7 +61,7 @@ class BilinearConservative:
     ``(B, N)``.
     """
 
-    def __init__(self, lon, lat, cell_ids, depth: int, *, area=None):
+    def __init__(self, lon, lat, cell_ids, level: int, *, area=None):
         from healpix_resample import BilinearResampler
 
         lon = np.asarray(lon, dtype=float)
@@ -68,9 +69,9 @@ class BilinearConservative:
         self.cell_ids = np.asarray(cell_ids, dtype=np.uint64)
         if np.any(np.diff(self.cell_ids.astype(np.int64)) <= 0):
             raise ValueError("cell_ids must be sorted and unique")
-        self.depth = int(depth)
+        self.level = int(level)
         self.area = np.ones(lon.size) if area is None else np.asarray(area, dtype=float)
-        self._op = BilinearResampler(lon_deg=lon, lat_deg=lat, level=self.depth, nest=True,
+        self._op = BilinearResampler(lon_deg=lon, lat_deg=lat, level=self.level, nest=True,
                                      ellipsoid=ELLIPSOID, verbose=False, area=self.area)
         self._full = self._place(self._op.resample(np.ones(lon.size), conservative=True))
 

@@ -86,12 +86,12 @@ NORTH_SEA = (-4.0, 51.0, 9.0, 58.0)       # west, south, east, north
 everything = cube_files.read(CUBE).select(without="MachineObservation")
 
 
-def positions(cells, depth):
-    lon, lat = nested.healpix_to_lonlat(np.asarray(cells, np.uint64), np.uint8(depth), ellipsoid="WGS84")
+def positions(cells, level):
+    lon, lat = nested.healpix_to_lonlat(np.asarray(cells, np.uint64), np.uint8(level), ellipsoid="WGS84")
     return wrap180(lon), np.asarray(lat)
 
 
-lon, lat = positions(everything.table["cell"], everything.depth)
+lon, lat = positions(everything.table["cell"], everything.level)
 west, south, east, north = NORTH_SEA
 here = ((lon >= west) & (lon < east) & (lat >= south) & (lat < north)
         & (everything.table["year"] >= 2010).to_numpy())
@@ -104,7 +104,7 @@ print(f"{store.n_records:,} records in the store")
 # The same records, on the grid that each reader asks for. Nothing is stored again.
 
 # %%
-healpix = store.at_depth(8, uncertainty=False).groupby("cell")["n"].sum()
+healpix = store.at_level(8, uncertainty=False).groupby("cell")["n"].sum()
 
 eea_grid = ReportingGrid.eea(10_000, NORTH_SEA)
 eea = store.on_grid(eea_grid, uncertainty=False).groupby("square")["n"].sum()
@@ -112,7 +112,7 @@ eea = store.on_grid(eea_grid, uncertainty=False).groupby("square")["n"].sum()
 utm_grid = ReportingGrid.from_bounds("EPSG:32631", 50_000, NORTH_SEA)
 utm = store.on_grid(utm_grid, uncertainty=False).groupby("square")["n"].sum()
 
-lon, lat = positions(store.table["cell"], store.depth)
+lon, lat = positions(store.table["cell"], store.level)
 rectangles = Counter()
 for x, y, n in zip(lon, lat, store.table["n"]):
     rectangles[ices.rectangle_name(x, y)] += n
@@ -171,13 +171,13 @@ plt.show()
 # is therefore a sum, with nothing to reproject.
 
 # %%
-fine = store.at_depth(10, uncertainty=False).groupby("cell")["n"].sum()     # 41 km2
-for depth in (9, 8, 7, 6):
-    parent = fine.index.to_numpy(np.uint64) >> np.uint64(2 * (10 - depth))
+fine = store.at_level(10, uncertainty=False).groupby("cell")["n"].sum()     # 41 km2
+for level in (9, 8, 7, 6):
+    parent = fine.index.to_numpy(np.uint64) >> np.uint64(2 * (10 - level))
     summed = fine.groupby(parent).sum()
-    counted = store.at_depth(depth, uncertainty=False).groupby("cell")["n"].sum()
+    counted = store.at_level(level, uncertainty=False).groupby("cell")["n"].sum()
     same = np.array_equal(summed.to_numpy(), counted.to_numpy())
-    print(f"level {depth}: {len(summed):5,} cells, the same as counting again from the records: {same}")
+    print(f"level {level}: {len(summed):5,} cells, the same as counting again from the records: {same}")
 
 
 # %% [markdown]
@@ -217,7 +217,7 @@ fishing = emodnet.to_cells(trawls, 8)
 
 species = {"Phocoena phocoena": "porpoise", "Lagenorhynchus albirostris": "white-beaked dolphin",
            "Balaenoptera acutorostrata": "minke whale"}
-counts = store.at_depth(8, uncertainty=False)
+counts = store.at_level(8, uncertainty=False)
 table = (counts[counts["taxon_name"].isin(species)]
          .pivot_table(index="cell", columns="taxon_name", values="n", aggfunc="sum", fill_value=0)
          .rename(columns=species).rename_axis(columns=None))
@@ -289,7 +289,7 @@ for y, shift in zip(latitudes, np.abs(on_wgs84 - on_sphere) * 111.2):
 IMAGE, PIXEL = 5, 10
 side = 2 ** (PIXEL - IMAGE)
 
-porpoise = store.at_depth(PIXEL, uncertainty=False).query("taxon_name == 'Phocoena phocoena'")
+porpoise = store.at_level(PIXEL, uncertainty=False).query("taxon_name == 'Phocoena phocoena'")
 porpoise = porpoise.groupby("cell")["n"].sum()
 large = np.unique(porpoise.index.to_numpy(np.uint64) >> np.uint64(2 * (PIXEL - IMAGE)))
 pixels = (large[:, None] * side**2 + np.arange(side**2, dtype=np.uint64)).astype(np.uint64)

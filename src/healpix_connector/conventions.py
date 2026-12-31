@@ -2,18 +2,60 @@
 
 - NESTED ordering only: the multi-resolution join relies on ``parent = cell >> 2``.
 - WGS84 always, passed explicitly: healpix-geo defaults to ``"sphere"``.
-- Resolution is called *depth* here. healpix-resample calls it ``level`` and the
-  zarr-conventions/dggs metadata calls it ``refinement_level``; all three are
-  the same number (nside = 2**depth).
+- Resolution is called *level*, as agreed in GRID4EARTH and used by healpix-resample.
+  The CF and Zarr DGGS metadata call it ``refinement_level``, and most functions of
+  healpix-geo still call it ``depth``: all are the same number (nside = 2**level).
+  This package said ``depth`` until 0.8: those names still work, with a warning.
 """
 
 from __future__ import annotations
 
+import functools
+import inspect
 import math
+import warnings
 
 ELLIPSOID = "WGS84"
 INDEXING_SCHEME = "nested"
-MAX_DEPTH = 29
+MAX_LEVEL = 29
+
+
+def _warn_depth(old: str, new: str) -> None:
+    warnings.warn(f"{old!r} is now {new!r}; the old name will be removed in 1.0",
+                  DeprecationWarning, stacklevel=3)
+
+
+def _was_depth(obj):
+    """Let a function or class whose names say ``level`` still be used with ``depth``."""
+    if inspect.isclass(obj):
+        obj.__init__ = _was_depth(obj.__init__)
+
+        def depth(self):
+            """Old name of ``level``."""
+            _warn_depth("depth", "level")
+            return self.level
+
+        obj.depth = property(depth)
+        return obj
+    old = {n.replace("level", "depth"): n for n in inspect.signature(obj).parameters if "level" in n}
+
+    @functools.wraps(obj)
+    def call(*args, **kwargs):
+        for k in old.keys() & kwargs.keys():
+            if old[k] in kwargs:
+                raise TypeError(f"{obj.__name__}() got both {old[k]!r} and its old name {k!r}")
+            _warn_depth(k, old[k])
+            kwargs[old[k]] = kwargs.pop(k)
+        return obj(*args, **kwargs)
+
+    return call
+
+
+def __getattr__(name):
+    if name == "MAX_DEPTH":
+        _warn_depth("MAX_DEPTH", "MAX_LEVEL")
+        return MAX_LEVEL
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 # Mean Earth radius (m), as healpix-resample's ``cell_size_m`` uses.
 _EARTH_RADIUS_M = 6_371_000.0
@@ -74,24 +116,26 @@ def box_area_m2(west: float, south: float, east: float, north: float) -> float:
     return abs(math.radians(east - west) * span) * _AUTHALIC_RADIUS_M**2
 
 
-def cell_size_m(depth: int) -> float:
-    """Equal-area HEALPix cell width at ``depth``, in metres.
+@_was_depth
+def cell_size_m(level: int) -> float:
+    """Equal-area HEALPix cell width at ``level``, in metres.
 
     Same formula as ``healpix_resample.cell_size_m``: the square root of one
     cell's solid angle, times the Earth radius.
     """
-    if not 0 <= depth <= MAX_DEPTH:
-        raise ValueError(f"depth must be in [0, {MAX_DEPTH}], got {depth}")
-    return math.sqrt(4.0 * math.pi / (12.0 * 4.0**depth)) * _EARTH_RADIUS_M
+    if not 0 <= level <= MAX_LEVEL:
+        raise ValueError(f"level must be in [0, {MAX_LEVEL}], got {level}")
+    return math.sqrt(4.0 * math.pi / (12.0 * 4.0**level)) * _EARTH_RADIUS_M
 
 
-def cell_area_m2(depth: int) -> float:
-    """True area of one HEALPix cell at ``depth``, in square metres.
+@_was_depth
+def cell_area_m2(level: int) -> float:
+    """True area of one HEALPix cell at ``level``, in square metres.
 
-    Every cell at a depth has this area, exactly: 12 * 4**depth cells partition
+    Every cell at a level has this area, exactly: 12 * 4**level cells partition
     the ellipsoid. That is what lets a per-cell count be read as a density with
     no latitude correction, and what makes the hierarchy exact.
     """
-    if not 0 <= depth <= MAX_DEPTH:
-        raise ValueError(f"depth must be in [0, {MAX_DEPTH}], got {depth}")
-    return 4.0 * math.pi * _AUTHALIC_RADIUS_M**2 / (12.0 * 4.0**depth)
+    if not 0 <= level <= MAX_LEVEL:
+        raise ValueError(f"level must be in [0, {MAX_LEVEL}], got {level}")
+    return 4.0 * math.pi * _AUTHALIC_RADIUS_M**2 / (12.0 * 4.0**level)

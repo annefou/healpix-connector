@@ -1,6 +1,6 @@
 {
   "question": "Does using covariates from the records' own period change the study's verdict?",
-  "study": "annefou/sdm-hotspot-spatial-effort (museum strategy, nside 256 = depth 8)",
+  "study": "annefou/sdm-hotspot-spatial-effort (museum strategy, nside 256 = level 8)",
   "why": "98.5% of the records postdate CHELSA's 1981-2010 climatology (median year 2021)",
   "design": {
     "covariates": [
@@ -94,7 +94,7 @@
   "support_note": "value of the source grid box containing the cell centre (~24 km)",
   "verdict": "unchanged: every run stays far outside the 47.8-68.6% reference range, so the study's Contradicted conclusion is robust to covariate support, dataset and period",
   "caveats": [
-    "museum strategy only, one depth (nside 256), four covariates",
+    "museum strategy only, one level (nside 256), four covariates",
     "the effects measured (0.6 to 2.4 pp) are of the same order as the 0.57 pp reproduction gap between our baseline and the published number",
     "closing the gap to the reference range would need about 28 pp"
   ]

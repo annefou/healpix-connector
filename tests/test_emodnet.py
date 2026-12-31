@@ -151,7 +151,7 @@ def test_a_block_of_equal_values_binds_to_cells():
     got = emodnet.read("bottom otter trawls", BBOX, document=_block())
     stats = emodnet.to_cells(got, 10)
     assert stats.cell_ids.size > 0
-    assert stats.depth == 10
+    assert stats.level == 10
 
 
 def test_the_binned_quantity_is_the_density_not_the_published_value():
@@ -171,7 +171,7 @@ def test_the_oversample_is_taken_from_the_guard_not_guessed():
     from healpix_connector.binning import needed_oversample
 
     got = emodnet.read("bottom otter trawls", BBOX, document=_block())
-    # depth 12 cells are far smaller than a 0.05 degree box, so a factor is needed
+    # level 12 cells are far smaller than a 0.05 degree box, so a factor is needed
     assert needed_oversample(12, emodnet.C_SQUARE_DEG, 55.0) > 1
     stats = emodnet.to_cells(got, 12)   # must not raise
     assert stats.oversample == needed_oversample(12, emodnet.C_SQUARE_DEG, 55.0)

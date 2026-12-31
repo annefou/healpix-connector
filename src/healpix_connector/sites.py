@@ -9,7 +9,7 @@ intersection. None of it needs a projection, and all of it composes.
 Area is *bounded*, not guessed. ``polygon_coverage`` reports which of the
 covering cells lie entirely inside the boundary, so a site's true area is known
 to be between the interior cells' area and all the covering cells' area. The gap
-is the boundary, and it narrows with depth. That is an honest answer where a
+is the boundary, and it narrows with level. That is an honest answer where a
 single number would not be, and because HEALPix cells are equal area the bounds
 are directly comparable from Iberia to Lapland with no projection anywhere.
 
@@ -29,7 +29,7 @@ from pathlib import Path
 
 import numpy as np
 
-from healpix_connector.conventions import ELLIPSOID, cell_area_m2
+from healpix_connector.conventions import ELLIPSOID, cell_area_m2, _was_depth
 from healpix_connector.region import Region
 
 # Identifier fields seen on protected-area data, most specific first. Natura 2000
@@ -39,13 +39,14 @@ ID_FIELDS = ("SITECODE", "sitecode", "site_code", "SITE_CODE", "WDPAID", "wdpaid
 NAME_FIELDS = ("SITENAME", "sitename", "site_name", "SITE_NAME", "NAME", "name")
 
 
+@_was_depth
 @dataclass(frozen=True)
 class Site:
-    """One named area and the cells it covers at ``depth``."""
+    """One named area and the cells it covers at ``level``."""
 
     site_id: str
     name: str
-    depth: int
+    level: int
     cell_ids: np.ndarray = field(compare=False)  # uint64, sorted, unique
     interior: np.ndarray = field(compare=False)  # the subset wholly inside the boundary
     centre: np.ndarray = field(compare=False)  # the subset whose centre is inside
@@ -61,9 +62,9 @@ class Site:
 
         Lower: the cells wholly inside the boundary. Upper: every cell the
         boundary touches. The true area lies between them; the width of the
-        interval is the boundary's own extent and shrinks as ``depth`` rises.
+        interval is the boundary's own extent and shrinks as ``level`` rises.
         """
-        a = cell_area_m2(self.depth) / 1e6
+        a = cell_area_m2(self.level) / 1e6
         return float(self.interior.size * a), float(self.cell_ids.size * a)
 
     @property
@@ -81,11 +82,11 @@ class Site:
         Use :meth:`area_bounds_km2` when a bound matters rather than an estimate:
         this number can be either side of the truth, the bounds cannot.
         """
-        return float(self.centre.size * cell_area_m2(self.depth) / 1e6)
+        return float(self.centre.size * cell_area_m2(self.level) / 1e6)
 
     def region(self) -> Region:
         """The site's covering cells as a :class:`Region`, to query a connector with."""
-        return Region.from_cells(self.cell_ids, self.depth)
+        return Region.from_cells(self.cell_ids, self.level)
 
     def contains_cells(self, cells, *, interior_only: bool = False) -> np.ndarray:
         """Boolean mask of which ``cells`` belong to this site: an integer set test."""
@@ -93,7 +94,7 @@ class Site:
         return np.isin(np.asarray(cells, dtype=np.uint64), target)
 
 
-def _ring_cells(ring, depth: int):
+def _ring_cells(ring, level: int):
     """(covering cells, wholly-inside cells) of one closed ring."""
     from healpix_geo import nested
 
@@ -102,7 +103,7 @@ def _ring_cells(ring, depth: int):
         v = v[:-1]
     if v.shape[0] < 3:
         raise ValueError("a ring needs at least 3 distinct vertices")
-    ids, _, full = nested.polygon_coverage(v, depth, ellipsoid=ELLIPSOID, flat=True)
+    ids, _, full = nested.polygon_coverage(v, level, ellipsoid=ELLIPSOID, flat=True)
     ids = np.asarray(ids, dtype=np.uint64)
     return ids, ids[np.asarray(full, dtype=bool)]
 
@@ -192,7 +193,7 @@ def _more_shells_than_holes(shells, holes) -> np.ndarray:
     return cells[n_shells > n_holes]
 
 
-def _geometry_cells(geom: dict, depth: int):
+def _geometry_cells(geom: dict, level: int):
     """(covering cells, wholly-inside cells) of a Polygon or MultiPolygon.
 
     Holes are subtracted over the whole geometry, not part by part, and the two
@@ -212,7 +213,7 @@ def _geometry_cells(geom: dict, depth: int):
     *Touched versus wholly inside.* A cell that a hole merely clips is still
     mostly water, so it belongs in the covering set; only a cell swallowed whole
     by a hole does not. Dropping every touched cell instead made the opposite
-    error, because at depth 10 a cell is 41 km2 and an islet of 0.5 km2 would
+    error, because at level 10 a cell is 41 km2 and an islet of 0.5 km2 would
     take all of it: ICES area 27.3.d.29 has 9,654 holes in one part and came out
     at 29,267-36,442 km2 against a true 47,083.
 
@@ -233,11 +234,11 @@ def _geometry_cells(geom: dict, depth: int):
     for part in parts:
         if not part:
             continue
-        touch, inside = _ring_cells(part[0], depth)
+        touch, inside = _ring_cells(part[0], level)
         shell_touch.append(touch)
         shell_in.append(inside)
         for ring in part[1:]:
-            touch, inside = _ring_cells(ring, depth)
+            touch, inside = _ring_cells(ring, level)
             hole_touch.append(touch)
             hole_in.append(inside)
 
@@ -257,7 +258,7 @@ def _geometry_cells(geom: dict, depth: int):
     undecided = covering[~np.isin(covering, interior)]
     if undecided.size:
         lon, lat = _nested.healpix_to_lonlat(
-            np.asarray(undecided, dtype="uint64"), np.uint8(depth), ellipsoid=_ELL)
+            np.asarray(undecided, dtype="uint64"), np.uint8(level), ellipsoid=_ELL)
         lon = np.asarray(lon, dtype=float)
         # healpix_to_lonlat answers in [0, 360); GeoJSON is [-180, 180].
         lon = np.where(lon > 180.0, lon - 360.0, lon)
@@ -277,7 +278,8 @@ def _pick(props: dict, candidates, fallback: str) -> str:
     return fallback
 
 
-def from_geojson(source, depth: int, *, id_field: str | None = None,
+@_was_depth
+def from_geojson(source, level: int, *, id_field: str | None = None,
                  name_field: str | None = None) -> list[Site]:
     """Sites from GeoJSON: a FeatureCollection, a Feature, or a path to either.
 
@@ -298,11 +300,11 @@ def from_geojson(source, depth: int, *, id_field: str | None = None,
     out = []
     for i, f in enumerate(features):
         props = f.get("properties") or {}
-        ids, full, mid = _geometry_cells(f.get("geometry"), depth)
+        ids, full, mid = _geometry_cells(f.get("geometry"), level)
         out.append(Site(
             site_id=str(props.get(id_field)) if id_field else _pick(props, ID_FIELDS, f"feature-{i}"),
             name=str(props.get(name_field)) if name_field else _pick(props, NAME_FIELDS, ""),
-            depth=int(depth),
+            level=int(level),
             cell_ids=np.unique(ids),
             interior=np.unique(full),
             centre=np.unique(mid),
@@ -311,7 +313,8 @@ def from_geojson(source, depth: int, *, id_field: str | None = None,
     return out
 
 
-def from_vector(path, depth: int, *, layer=None, bbox=None, where=None,
+@_was_depth
+def from_vector(path, level: int, *, layer=None, bbox=None, where=None,
                 id_field=None, name_field=None) -> list[Site]:
     """Sites from GeoPackage, Shapefile, FlatGeobuf or GeoParquet, via pyogrio.
 
@@ -332,7 +335,7 @@ def from_vector(path, depth: int, *, layer=None, bbox=None, where=None,
     geo = pyogrio.read_dataframe(path, **{k: v for k, v in kwargs.items() if v is not None})
     if info.get("crs") and "4326" not in str(info["crs"]):
         geo = geo.to_crs("EPSG:4326")
-    return from_geojson(json.loads(geo.to_json()), depth,
+    return from_geojson(json.loads(geo.to_json()), level,
                         id_field=id_field, name_field=name_field)
 
 
