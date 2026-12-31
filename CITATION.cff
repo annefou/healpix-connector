@@ -19,8 +19,8 @@ abstract: >-
 type: software
 license: MIT
 repository-code: "https://github.com/annefou/healpix-connector"
-version: "0.7.1"
-date-released: "2026-12-30"
+version: "0.8.0"  # Version DOI pending (v0.8.0): Zenodo makes it at the release
+date-released: "2026-12-31"
 authors:
   - family-names: "Fouilloux"
     given-names: "Anne"
