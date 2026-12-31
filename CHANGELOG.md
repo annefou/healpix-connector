@@ -3,6 +3,11 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor
 version may change the public API.
 
+## Unreleased
+
+### Fixed
+- Example `natura2000_site_counts.py`: the three 10 km squares around the site hold 47,896 GBIF records, not 29,576. The records read did not cover those squares completely. GBIF is now asked for their total. The counts in the site and in the 1 km squares were complete.
+
 ## 0.8.0 (2026-12-31)
 
 ### Added

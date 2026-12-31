@@ -6,8 +6,13 @@ The site is DE8221341, "Bodensee Hinterland bei Ueberlingen": eight pieces of la
 north of Lake Constance, 3.3 km2 in all. All GBIF records since 1980 in a box about
 1 km wider than the site are read (about 3 minutes; give a file name to keep them)
 and counted in the site, with the range that their stated uncertainties allow. The
-same records are then counted in the 1 km and 10 km squares of the EEA grid that the
-site touches, which is all that a cube stored on those squares could say about it.
+upper end of that range covers these records only: an imprecise record published
+farther away could also be in the site.
+
+The same is then done for the 1 km and 10 km squares of the EEA grid that the site
+touches, which is all that a cube stored on those squares could say about it. The
+1 km squares lie within the box. The 10 km squares are larger than it, so GBIF is
+asked for the number of records in each of them.
 
 The boundary comes from the public site service of Biodiversity Meets Data (BMD),
 which redistributes the Natura 2000 data of the European Environment Agency.
@@ -26,7 +31,7 @@ import requests
 from healpix_connector import cube, sites
 from healpix_connector.connectors import gbif
 from healpix_connector.region import Region
-from healpix_connector.reporting import ReportingGrid, _to_projected
+from healpix_connector.reporting import ReportingGrid, _to_lonlat, _to_projected
 
 SITE = "DE8221341"
 BOUNDARY = f"https://dataspace.bmdproject.eu/sites/{SITE}/geojson"
@@ -50,18 +55,58 @@ def read_records():
     return found
 
 
-def squares_touched(c, site, size_m):
-    """Records in the EEA squares that the site touches, and how much of them is the site."""
+def squares_touched(site, size_m):
+    """The grid, and the numbers of its squares that the site touches."""
     from healpix_geo import nested
 
     grid = ReportingGrid.eea(size_m, BOX)
     lon, lat = nested.healpix_to_lonlat(site.cell_ids, np.uint8(site.depth), ellipsoid="WGS84")
     touched = np.unique(grid.index_of_projected(*_to_projected(grid.crs, np.asarray(lon), np.asarray(lat))))
-    codes = set(grid.cell_codes(np.unique(touched[touched >= 0])))
-    t = c.on_grid(grid, uncertainty=False)
-    area = len(codes) * size_m**2 / 1e6
-    return {"squares": len(codes), "area_km2": area, "site_share_of_area": round(site.area_km2 / area, 4),
-            "records": int(t.loc[t["code"].isin(codes), "n"].sum())}
+    return grid, touched[touched >= 0]
+
+
+def outlines(grid, squares, points=10):
+    """Each square as longitudes and latitudes, anticlockwise, with extra points along its sides."""
+    t = np.arange(points) / points
+    one = np.ones(points)
+    side_e, side_n = np.r_[t, one, 1 - t, 0 * one], np.r_[0 * one, t, one, 1 - t]
+    for k in squares:
+        e = grid.east_min + (k % grid.n_east + side_e) * grid.resolution_m
+        n = grid.north_min + (k // grid.n_east + side_n) * grid.resolution_m
+        lon, lat = _to_lonlat(grid.crs, e, n)
+        yield np.r_[lon, lon[0]], np.r_[lat, lat[0]]
+
+
+def in_the_box(grid, squares):
+    """Whether the box that was read holds these squares completely."""
+    west, south, east, north = BOX
+    return all(lon.min() >= west and lon.max() <= east and lat.min() >= south and lat.max() <= north
+               for lon, lat in outlines(grid, squares))
+
+
+def ask_gbif(grid, squares):
+    """The number of records in the squares, from GBIF, without reading them."""
+    total = 0
+    for lon, lat in outlines(grid, squares):
+        ring = ",".join(f"{a:.6f} {b:.6f}" for a, b in zip(lon, lat, strict=True))
+        answer = gbif._get(requests.Session(), f"{gbif.API}/occurrence/search", {
+            "geometry": f"POLYGON(({ring}))", "hasCoordinate": "true", "checklistKey": gbif.COL_XR,
+            "year": "1980,2026", "limit": 0})
+        total += answer["count"]
+    return total
+
+
+def in_squares(c, site, size_m):
+    """Records in the EEA squares that the site touches, and how much of them is the site."""
+    grid, squares = squares_touched(site, size_m)
+    if in_the_box(grid, squares):
+        t = c.on_grid(grid, uncertainty=False)
+        records, counted = int(t.loc[t["square"].isin(squares), "n"].sum()), "from the records read"
+    else:
+        records, counted = ask_gbif(grid, squares), "by GBIF, on " + date.today().isoformat()
+    area = len(squares) * size_m**2 / 1e6
+    return {"squares": len(squares), "area_km2": area, "site_share_of_area": round(site.area_km2 / area, 4),
+            "records": records, "counted": counted}
 
 
 def main(keep=None):
@@ -93,7 +138,7 @@ def main(keep=None):
                  "certainly_inside": int(t.loc[t["n_certain"] > 0, "taxon_id"].nunique()),
                  "possibly_inside": int(t["taxon_id"].nunique())},
         "protected_species": protected,
-        "eea_1km": squares_touched(c, site, 1000.0), "eea_10km": squares_touched(c, site, 10_000.0),
+        "eea_1km": in_squares(c, site, 1000.0), "eea_10km": in_squares(c, site, 10_000.0),
     }
     path = pathlib.Path(__file__).parent / "results" / "natura2000_site_counts.json"
     path.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
