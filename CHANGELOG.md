@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor
 version may change the public API.
 
-## Unreleased
+## 0.8.0 (2026-12-31)
 
 ### Added
 - Tutorial 00, *Store once, use everywhere*: one store reported on four grids, computed at any scale, and combined with sea depth and fishing.
