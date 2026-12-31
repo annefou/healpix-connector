@@ -47,12 +47,14 @@
   "squares": 37,
   "area_km2": 37.0,
   "site_share_of_area": 0.0904,
-  "records": 3637
+  "records": 3637,
+  "counted": "from the records read"
  },
  "eea_10km": {
   "squares": 3,
   "area_km2": 300.0,
   "site_share_of_area": 0.0111,
-  "records": 29576
+  "records": 47896,
+  "counted": "by GBIF, on 2026-12-31"
  }
 }
